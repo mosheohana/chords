@@ -19,7 +19,8 @@ Usage:
 
 """.venv\Scripts\python.exe chord_detector_madmom.py
  "song2.mp3" --json "song2_chords_madmom_only.json" --min-duration 0.5
- thid if for creating new file"""
+"""
+""" this is for creating new file """
 
 import argparse
 import collections

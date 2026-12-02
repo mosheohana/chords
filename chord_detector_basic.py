@@ -1,5 +1,6 @@
 import argparse
 import json
+import time
 
 import librosa
 import numpy as np
@@ -7,6 +8,10 @@ import numpy as np
 
 NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 HOP_LENGTH = 512
+
+
+def _log_stage(message):
+    print(f"[basic] {message}", flush=True)
 
 
 def build_chord_templates():
@@ -29,11 +34,20 @@ def build_chord_templates():
 
 
 def load_chroma(file_path):
+    started_at = time.perf_counter()
     y, sr = librosa.load(file_path)
+    load_elapsed = time.perf_counter() - started_at
+
+    chroma_started_at = time.perf_counter()
     chroma = librosa.feature.chroma_cqt(y=y, sr=sr, hop_length=HOP_LENGTH)
+    chroma_elapsed = time.perf_counter() - chroma_started_at
     frames = chroma.shape[1]
     times = librosa.frames_to_time(np.arange(frames), sr=sr, hop_length=HOP_LENGTH)
     duration = librosa.get_duration(y=y, sr=sr)
+    _log_stage(
+        f"load_chroma load_audio_s={load_elapsed:.2f} chroma_s={chroma_elapsed:.2f} "
+        f"duration_s={duration:.2f} frames={frames}"
+    )
     return y, sr, chroma, times, duration
 
 
@@ -76,9 +90,12 @@ def collapse_duplicate_ranges(ranges):
 
 
 def detect_chords_by_beats(file_path, beats_per_chord=2):
+    total_started_at = time.perf_counter()
     y, sr, chroma, times, duration = load_chroma(file_path)
     templates = build_chord_templates()
+    beat_started_at = time.perf_counter()
     tempo, beat_frames = librosa.beat.beat_track(y=y, sr=sr, hop_length=HOP_LENGTH)
+    beat_elapsed = time.perf_counter() - beat_started_at
     beat_times = librosa.frames_to_time(beat_frames, sr=sr, hop_length=HOP_LENGTH)
 
     grid = [0.0]
@@ -90,6 +107,7 @@ def detect_chords_by_beats(file_path, beats_per_chord=2):
         print("   Beat tracking found too few beats, falling back to frame smoothing.")
         return smooth_chords(detect_chords(file_path), min_duration=0.25), tempo
 
+    decode_started_at = time.perf_counter()
     ranges = []
     last_grid_index = len(grid) - 1
     for start_index in range(0, last_grid_index, beats_per_chord):
@@ -104,6 +122,12 @@ def detect_chords_by_beats(file_path, beats_per_chord=2):
         average_chroma = np.mean(chroma[:, frame_indexes], axis=1)
         ranges.append((start, end, pick_chord(average_chroma, templates)))
 
+    decode_elapsed = time.perf_counter() - decode_started_at
+    total_elapsed = time.perf_counter() - total_started_at
+    _log_stage(
+        f"beats beat_track_s={beat_elapsed:.2f} decode_s={decode_elapsed:.2f} "
+        f"segments={len(ranges)} total_s={total_elapsed:.2f}"
+    )
     return collapse_duplicate_ranges(ranges), tempo
 
 

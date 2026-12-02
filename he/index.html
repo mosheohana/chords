@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ChordLab - מעבדת אקורדים</title>
+    <link rel="icon" href="data:,">
+    <script>
+      if ("scrollRestoration" in history) {
+        history.scrollRestoration = "manual";
+      }
+      if (location.hash) {
+        history.replaceState(null, "", location.pathname + location.search);
+      }
+      const savedTheme = localStorage.getItem("chordlab-theme");
+      if (savedTheme === "light") {
+        document.documentElement.dataset.theme = "light";
+      }
+      scrollTo(0, 0);
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preload" href="../media/fonts/chordlab-handwriting.woff2?v=aligned-3" as="font" type="font/woff2" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../style.css?v=detector-picker-1">
+    <link rel="stylesheet" href="style.css?v=shared-layout-2">
+  </head>
+  <body class="studio-page">
+    <div class="studio-layout">
+      <header class="top-bar site-header">
+        <div class="header-brand">
+          <a class="brand technical-label" href="#top" lang="en" dir="ltr">ChordLab</a>
+          <button id="themeToggle" class="theme-toggle" type="button" aria-label="מעבר למצב בהיר" aria-pressed="false">
+            <span class="theme-toggle-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false">
+                <path d="M12 3.2a4.3 4.3 0 0 1 4.3 4.3c0 1.5-.8 2.7-1.8 3.6-.9.8-1.6 1.5-1.8 2.4h-1.4c-.2-.9-.9-1.6-1.8-2.4-1-.9-1.8-2.1-1.8-3.6A4.3 4.3 0 0 1 12 3.2Z"></path>
+                <path d="M9.5 16.2h5"></path>
+                <path d="M10.1 19h3.8"></path>
+              </svg>
+            </span>
+          </button>
+        </div>
+        <nav aria-label="ניווט ראשי">
+          <a href="#workspace">סטודיו</a>
+          <a href="algorithms.html">אלגוריתמים</a>
+          <a class="language-link technical-label" href="../" lang="en" hreflang="en" dir="ltr">English</a>
+        </nav>
+      </header>
+
+      <main id="top">
+        <section class="hero studio-hero" aria-labelledby="heroTitle">
+          <div class="hero-copy">
+            <video id="heroVideo" class="hero-video" src="../outputs/media/herovideo2.mp4" playsinline autoplay muted loop></video>
+            <div class="hero-shade" aria-hidden="true"></div>
+            <p class="eyebrow">סטודיו מוזיקה ביתי</p>
+            <h1 id="heroTitle">מוצאים את האקורדים בתוך השיר שלך.</h1>
+            <p class="hero-text">מעלים קובץ שמע ועוקבים אחרי הניתוח המתקדם במסך הראשי.</p>
+            <a class="primary-link" href="#workspace">מתחילים לנתח</a>
+            <div class="hero-video-controls" aria-label="פקדי סרטון הרקע">
+              <button id="heroVideoPlay" class="hero-icon-button" type="button" aria-label="השהיית הסרטון">
+                <span class="hero-video-play-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false">
+                    <path class="play-shape" d="M9 7.5v9l7-4.5z"></path>
+                    <rect class="pause-shape" x="7.5" y="6.8" width="3.6" height="10.4" rx="1.1"></rect>
+                    <rect class="pause-shape" x="12.9" y="6.8" width="3.6" height="10.4" rx="1.1"></rect>
+                  </svg>
+                </span>
+              </button>
+              <button id="heroVideoMute" class="hero-icon-button" type="button" aria-label="הפעלת קול">
+                <span class="hero-video-sound-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false">
+                    <path class="sound-speaker" d="M3 9.5h4.1L12 5.3v13.4l-4.9-4.2H3z"></path>
+                    <path class="sound-wave sound-wave-inner" d="M15.1 8.6a4.8 4.8 0 0 1 0 6.8"></path>
+                    <path class="sound-wave sound-wave-outer" d="M17.8 5.9a8.6 8.6 0 0 1 0 12.2"></path>
+                    <path class="sound-slash" d="M16 8l5 8"></path>
+                  </svg>
+                </span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section id="workspace" class="workspace studio-workspace" aria-label="סטודיו לניתוח אקורדים">
+          <div class="studio-section-heading">
+            <div>
+              <div class="section-kicker">סטודיו</div>
+              <h2>הופכים קובץ שמע למפת אקורדים שאפשר לנגן.</h2>
+            </div>
+            <p>בוחרים שיר אחד. הניתוח המתקדם פועל אוטומטית ומציג את האקורדים לאורך השיר.</p>
+          </div>
+          <div class="workspace-grid studio-workspace-grid">
+            <aside class="control-panel" aria-label="פקדי הסטודיו">
+              <section class="upload-card studio-upload-card" aria-labelledby="uploadTitle">
+                <div class="upload-card-heading">
+                  <span class="upload-step technical-label" aria-hidden="true">01</span>
+                  <div>
+                    <p class="section-kicker">קובץ שמע</p>
+                    <h2 id="uploadTitle">מעלים את השיר</h2>
+                  </div>
+                </div>
+                <label class="file-picker hero-picker studio-dropzone">
+                  <span class="upload-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" focusable="false">
+                      <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"></path>
+                    </svg>
+                  </span>
+                  <strong>בחירת קובץ שמע</strong>
+                  <span class="upload-hint"><span class="technical-label" lang="en">MP3, WAV, M4A</span> או פורמט שמע אחר</span>
+                  <input id="audioFile" type="file" accept="audio/*">
+                </label>
+                <div class="upload-file-status" role="status" aria-live="polite" aria-atomic="true">
+                  <span class="status-dot" aria-hidden="true"></span>
+                  <p id="audioFileName" class="file-name">נטען: <bdi class="technical-label">song.mp3</bdi></p>
+                </div>
+                <div class="fixed-analysis-note">
+                  <label for="detectorPicker">מצב ניתוח</label>
+                  <select id="detectorPicker">
+                    <option value="advanced">מתקדם</option>
+                    <option value="chordformer" hidden disabled lang="en" dir="ltr">ChordFormer</option>
+                  </select>
+                </div>
+                <button id="reanalyzeBtn" class="reanalyze-btn" type="button" hidden>ניתוח מחדש</button>
+              </section>
+            </aside>
+
+            <section class="main-chord-display now-panel" aria-labelledby="currentChordLabel">
+              <div class="chord-focus">
+                <p id="currentChordLabel" class="eyebrow"><span class="live-dot" aria-hidden="true"></span>מתנגן עכשיו</p>
+                <h2 id="currentChord" class="technical-label" dir="ltr">--</h2>
+                <p id="currentRange">לחצו על ניגון כדי להתחיל</p>
+              </div>
+              <div id="analysisAnimation" class="analysis-animation" aria-label="ניתוח השמע" hidden>
+                <video id="analysisVideo" class="analysis-video" src="../outputs/media/waiting video.mp4" playsinline muted loop></video>
+                <div class="analysis-shade" aria-hidden="true"></div>
+                <div class="analysis-progress-shell">
+                  <div class="analysis-progress-head">
+                    <p id="analysisProgressLabel">טוען</p>
+                    <button id="analysisVideoMute" class="hero-icon-button analysis-sound-button" type="button" aria-label="הפעלת קול">
+                      <span class="hero-video-sound-icon analysis-video-sound-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" focusable="false">
+                          <path class="sound-speaker" d="M3 9.5h4.1L12 5.3v13.4l-4.9-4.2H3z"></path>
+                          <path class="sound-wave sound-wave-inner" d="M15.1 8.6a4.8 4.8 0 0 1 0 6.8"></path>
+                          <path class="sound-wave sound-wave-outer" d="M17.8 5.9a8.6 8.6 0 0 1 0 12.2"></path>
+                          <path class="sound-slash" d="M16 8l5 8"></path>
+                        </svg>
+                      </span>
+                    </button>
+                  </div>
+                  <div class="analysis-progress-track" aria-hidden="true">
+                    <span id="analysisProgressFill"></span>
+                  </div>
+                </div>
+              </div>
+
+              <audio id="audio" preload="metadata" src="../outputs/media/audio/song.mp3"></audio>
+
+              <section class="timeline-panel timeline-section" aria-labelledby="timelineTitle">
+                <div class="section-heading">
+                  <div>
+                    <div class="section-kicker">ציר זמן</div>
+                    <h2 id="timelineTitle">מסלול אקורדים</h2>
+                  </div>
+                  <p id="chordCount">האקורדים נטענים...</p>
+                </div>
+                <div id="timeline" class="timeline technical-label" dir="ltr"></div>
+              </section>
+
+              <div class="studio-player" aria-label="נגן שמע" dir="ltr">
+                <button id="playPauseBtn" class="play-toggle" type="button" aria-label="ניגון">
+                  <span class="play-icon" aria-hidden="true"></span>
+                </button>
+                <div class="player-main">
+                  <div class="time-row">
+                    <span id="elapsed">0:00</span>
+                    <label class="seek-wrap" aria-label="התקדמות השיר">
+                      <input id="studioSeek" class="studio-seek" type="range" min="0" max="1000" value="0" step="1">
+                      <span class="progress-track" aria-hidden="true"><span id="progressFill"></span></span>
+                    </label>
+                    <span id="duration">0:00</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <div class="deferred-lyrics" hidden>
+          <p id="lyricsStatus"></p>
+          <input id="lyricsFile" type="file" accept="application/json,.json">
+          <div id="lyricsLine"></div>
+        </div>
+      </main>
+    </div>
+
+    <footer class="site-footer">
+      <a class="github-link technical-label" href="https://github.com/mosheohana/chords" target="_blank" rel="noreferrer" lang="en" dir="ltr">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24">
+          <path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.93.58.1.79-.25.79-.56v-2.02c-3.2.7-3.88-1.38-3.88-1.38-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18A10.9 10.9 0 0 1 12 6.17c.98 0 1.95.13 2.87.39 2.19-1.49 3.15-1.18 3.15-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.42-2.69 5.39-5.25 5.67.41.35.78 1.05.78 2.12v3.08c0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+        </svg>
+        <span>GitHub</span>
+      </a>
+    </footer>
+
+    <script>
+      (() => {
+        const themeToggle = document.querySelector("#themeToggle");
+        if (!themeToggle) return;
+        const applyTheme = (theme) => {
+          document.documentElement.dataset.theme = theme;
+          const isLight = theme === "light";
+          themeToggle.setAttribute("aria-pressed", String(isLight));
+          themeToggle.setAttribute("aria-label", isLight ? "מעבר למצב כהה" : "מעבר למצב בהיר");
+        };
+        applyTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+        themeToggle.addEventListener("click", () => {
+          const nextTheme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+          localStorage.setItem("chordlab-theme", nextTheme);
+          applyTheme(nextTheme);
+        });
+      })();
+    </script>
+    <script src="../app.js?v=vercel-release-1"></script>
+  </body>
+</html>

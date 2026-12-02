@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chordlab.local/contracts/job-response.schema.json",
+  "title": "ChordLab completed job response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "created_at",
+    "audioUrl",
+    "fileName",
+    "detector",
+    "tempo",
+    "chords"
+  ],
+  "properties": {
+    "status": {"const": "done"},
+    "created_at": {"type": "number", "exclusiveMinimum": 0},
+    "audioUrl": {"type": "string", "minLength": 1},
+    "fileName": {"type": "string", "minLength": 1},
+    "detector": {"type": "string", "minLength": 1},
+    "tempo": {"type": ["number", "null"], "exclusiveMinimum": 0},
+    "chords": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["start", "end", "chord"],
+        "properties": {
+          "start": {"type": "number", "minimum": 0},
+          "end": {"type": "number", "exclusiveMinimum": 0},
+          "chord": {"type": "string", "minLength": 1},
+          "confidence": {"type": "number", "minimum": 0, "maximum": 1}
+        }
+      }
+    }
+  }
+}

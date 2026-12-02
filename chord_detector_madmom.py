@@ -15,6 +15,7 @@ import argparse
 import collections
 import collections.abc
 import json
+import time
 
 # madmom 0.16.1 uses removed aliases from collections (Python 3.10+)
 for _name in (
@@ -90,11 +91,16 @@ def merge_short(chords, min_duration):
 def detect_chords(file_path, min_duration=0.5, include_no_chord=False):
     from madmom.features.chords import CNNChordFeatureProcessor, CRFChordRecognitionProcessor
 
+    total_started_at = time.perf_counter()
     print("Running madmom CNN chord feature processor...")
+    feature_started_at = time.perf_counter()
     features = CNNChordFeatureProcessor()(file_path)
+    feature_elapsed = time.perf_counter() - feature_started_at
 
     print("Running madmom CRF chord recognizer...")
+    crf_started_at = time.perf_counter()
     raw_chords = CRFChordRecognitionProcessor()(features)
+    crf_elapsed = time.perf_counter() - crf_started_at
 
     chords = []
     for start, end, label in raw_chords:
@@ -103,6 +109,12 @@ def detect_chords(file_path, min_duration=0.5, include_no_chord=False):
             continue
         chords.append((float(start), float(end), chord))
 
+    total_elapsed = time.perf_counter() - total_started_at
+    print(
+        f"[madmom] feature_s={feature_elapsed:.2f} crf_s={crf_elapsed:.2f} "
+        f"segments={len(chords)} total_s={total_elapsed:.2f}",
+        flush=True,
+    )
     return merge_short(collapse_runs(chords), min_duration)
 
 

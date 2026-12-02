@@ -1,5 +1,6 @@
 import argparse
 import json
+import time
 
 import librosa
 import numpy as np
@@ -8,6 +9,10 @@ from basic_pitch.inference import predict
 
 NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 HOP_LENGTH = 512
+
+
+def _log_stage(message):
+    print(f"[bp] {message}", flush=True)
 
 
 def build_chord_templates(vocabulary="triads"):
@@ -48,7 +53,9 @@ def midi_to_chroma(midi_note):
 
 def get_notes_from_audio(file_path):
     """Return Basic Pitch note events: start, end, pitch, amplitude, pitch bend."""
+    started_at = time.perf_counter()
     _model_output, _midi_data, note_events = predict(file_path)
+    _log_stage(f"predict_s={time.perf_counter() - started_at:.2f} notes={len(note_events)}")
     return note_events
 
 
@@ -138,9 +145,15 @@ def detect_chords_by_beats(
     min_amplitude=0.12,
     vocabulary="triads",
 ):
+    total_started_at = time.perf_counter()
+    load_started_at = time.perf_counter()
     y, sr = librosa.load(file_path)
     duration = max(librosa.get_duration(y=y, sr=sr), get_audio_duration(file_path, note_events))
+    load_elapsed = time.perf_counter() - load_started_at
+
+    beat_started_at = time.perf_counter()
     tempo, beat_frames = librosa.beat.beat_track(y=y, sr=sr, hop_length=HOP_LENGTH)
+    beat_elapsed = time.perf_counter() - beat_started_at
     beat_times = librosa.frames_to_time(beat_frames, sr=sr, hop_length=HOP_LENGTH)
 
     grid = [0.0]
@@ -154,6 +167,7 @@ def detect_chords_by_beats(
         return smooth_chords(chords, audio_duration=duration, min_duration=0.8), tempo
 
     templates = build_chord_templates(vocabulary=vocabulary)
+    decode_started_at = time.perf_counter()
     ranges = []
     last_grid_index = len(grid) - 1
     for start_index in range(0, last_grid_index, beats_per_chord):
@@ -171,6 +185,12 @@ def detect_chords_by_beats(
         if chord:
             ranges.append((start, end, chord))
 
+    decode_elapsed = time.perf_counter() - decode_started_at
+    total_elapsed = time.perf_counter() - total_started_at
+    _log_stage(
+        f"load_audio_s={load_elapsed:.2f} beat_track_s={beat_elapsed:.2f} "
+        f"decode_s={decode_elapsed:.2f} segments={len(ranges)} total_s={total_elapsed:.2f}"
+    )
     return collapse_duplicate_ranges(ranges), tempo
 
 

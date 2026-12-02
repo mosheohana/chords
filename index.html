@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Chord Timeline</title>
+    <link rel="icon" href="data:,">
     <script>
       if ("scrollRestoration" in history) {
         history.scrollRestoration = "manual";
@@ -20,9 +21,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=hero-video-mobile-controls-1">
+    <link rel="stylesheet" href="style.css?v=detector-picker-1">
   </head>
-  <body>
+  <body class="studio-page">
     <div class="studio-layout">
       <header class="top-bar site-header">
         <div class="header-brand">
@@ -40,17 +41,18 @@
         <nav aria-label="Main navigation">
           <a href="#workspace">Studio</a>
           <a href="algorithms.html">Algorithms</a>
+          <a class="language-link" href="he/" lang="he" hreflang="he">עברית</a>
         </nav>
       </header>
 
       <main id="top">
         <section class="hero studio-hero" aria-labelledby="heroTitle">
           <div class="hero-copy">
-            <video id="heroVideo" class="hero-video" src="media/herovideo2.mp4" playsinline autoplay muted loop></video>
+            <video id="heroVideo" class="hero-video" src="outputs/media/herovideo2.mp4" playsinline autoplay muted loop></video>
             <div class="hero-shade" aria-hidden="true"></div>
             <p class="eyebrow">Home music studio</p>
             <h1 id="heroTitle">Find the chords inside your track.</h1>
-            <p class="hero-text">Upload audio, choose a detector, and follow the song from the main monitor.</p>
+            <p class="hero-text">Upload audio and follow the advanced analysis from the main monitor.</p>
             <a class="primary-link" href="#workspace">Start analyzing</a>
             <div class="hero-video-controls" aria-label="Hero video controls">
               <button id="heroVideoPlay" class="hero-icon-button" type="button" aria-label="Pause video">
@@ -77,49 +79,59 @@
         </section>
 
         <section id="workspace" class="workspace studio-workspace" aria-label="Chord analysis studio">
-          <div class="section-kicker">Studio</div>
+          <div class="studio-section-heading">
+            <div>
+              <div class="section-kicker">Studio</div>
+              <h2>Turn an audio file into a playable chord map.</h2>
+            </div>
+            <p>Choose one track. ChordLab analyzes it automatically with the advanced detector.</p>
+          </div>
           <div class="workspace-grid studio-workspace-grid">
             <aside class="control-panel" aria-label="Studio controls">
-              <section class="upload-card" aria-labelledby="uploadTitle">
-                <h2 id="uploadTitle">Audio</h2>
-                <label class="file-picker hero-picker">
-                  <span>Choose audio file</span>
+              <section class="upload-card studio-upload-card" aria-labelledby="uploadTitle">
+                <div class="upload-card-heading">
+                  <span class="upload-step" aria-hidden="true">01</span>
+                  <div>
+                    <p class="section-kicker">Audio input</p>
+                    <h2 id="uploadTitle">Upload your track</h2>
+                  </div>
+                </div>
+                <label class="file-picker hero-picker studio-dropzone">
+                  <span class="upload-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" focusable="false">
+                      <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"></path>
+                    </svg>
+                  </span>
+                  <strong>Choose an audio file</strong>
+                  <span class="upload-hint">MP3, WAV, M4A or another audio format</span>
                   <input id="audioFile" type="file" accept="audio/*">
                 </label>
-                <p id="audioFileName" class="file-name">Loaded: song2.mp3</p>
+                <div class="upload-file-status" role="status" aria-live="polite" aria-atomic="true">
+                  <span class="status-dot" aria-hidden="true"></span>
+                  <p id="audioFileName" class="file-name">Loaded: song.mp3</p>
+                </div>
+                <div class="fixed-analysis-note">
+                  <label for="detectorPicker">Analysis mode</label>
+                  <select id="detectorPicker">
+                    <option value="advanced">Advanced</option>
+                    <option value="chordformer" hidden disabled>ChordFormer</option>
+                  </select>
+                </div>
                 <button id="reanalyzeBtn" class="reanalyze-btn" type="button" hidden>Analyze again</button>
               </section>
-
-              <section class="algorithm-selector" aria-labelledby="algorithmTitle">
-                <h2 id="algorithmTitle">Detector</h2>
-                <label class="file-picker secondary-picker">
-                  <span>Algorithm</span>
-                  <select id="detectorSelect">
-                    <option value="hmm">HMM - stable sequence model</option>
-                    <option value="madmom">Madmom - accurate, slow</option>
-                    <option value="pro">Pro - most accurate, slow</option>
-                    <option value="basic" selected>Basic - fast (recommended)</option>
-                    <option value="bp">Basic Pitch - note based</option>
-                  </select>
-                </label>
-
-                <label class="beat-control">
-                  <span>Beats per chord</span>
-                  <input id="beatsPerChord" type="number" min="1" max="16" step="1" value="4">
-                </label>
-              </section>
-
             </aside>
 
             <section class="main-chord-display now-panel" aria-labelledby="currentChordLabel">
-              <p id="currentChordLabel" class="eyebrow">Now playing</p>
-              <h2 id="currentChord">--</h2>
-              <p id="currentRange">Press Play to start</p>
+              <div class="chord-focus">
+                <p id="currentChordLabel" class="eyebrow"><span class="live-dot" aria-hidden="true"></span>Now playing</p>
+                <h2 id="currentChord">--</h2>
+                <p id="currentRange">Press Play to start</p>
+              </div>
               <div id="analysisAnimation" class="analysis-animation" aria-label="Analyzing audio" hidden>
                 <video
                   id="analysisVideo"
                   class="analysis-video"
-                  src="media/waiting video.mp4"
+                  src="outputs/media/waiting video.mp4"
                   playsinline
                   muted
                   loop
@@ -145,7 +157,7 @@
                 </div>
               </div>
 
-              <audio id="audio" preload="metadata" src="media/audio/song2.mp3"></audio>
+              <audio id="audio" preload="metadata" src="outputs/media/audio/song.mp3"></audio>
 
               <section class="timeline-panel timeline-section" aria-labelledby="timelineTitle">
                 <div class="section-heading">
@@ -218,6 +230,6 @@
       })();
     </script>
 
-    <script src="app.js?v=organized-paths-1"></script>
+    <script src="app.js?v=vercel-release-1"></script>
   </body>
 </html>

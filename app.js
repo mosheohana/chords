@@ -1,9 +1,123 @@
 // ─── Backend URL ────────────────────────────────────────────────────────────
-// After deploying to Render, paste your service URL here (no trailing slash).
-// Example: "https://chordlab-api.onrender.com"
-// Leave empty to use a relative path (works when running server.py locally).
-const BACKEND_URL = "https://chords-lnp2.onrender.com";
-const ANALYSIS_MAX_WAIT_MS = 180000;
+// Backend resolution:
+// - `localhost` / `127.0.0.1` / `file:` -> use the local backend on port 8001
+// - any other host -> use the deployed backend below
+// You can override manually with `?backend=http://localhost:8001`
+// or `localStorage.setItem("chordlab-backend-url", "http://localhost:8001")`.
+const REMOTE_BACKEND_URL = "https://chords-lnp2.onrender.com";
+const BACKEND_URL = resolveBackendUrl();
+const DEMO_DATA_URL = window.location.protocol === "file:" ? BACKEND_URL : "";
+const ANALYSIS_MAX_WAIT_MS = 10 * 60 * 1000;
+const DEFAULT_DETECTOR = "advanced";
+const DEFAULT_BEATS_PER_CHORD = "4";
+const PAGE_LANGUAGE = document.documentElement.lang.toLowerCase().startsWith("he") ? "he" : "en";
+const UI_TEXT = {
+  en: {
+    heroPlay: "Play video",
+    heroPause: "Pause video",
+    soundOn: "Sound on",
+    soundOff: "Sound off",
+    play: "Play",
+    pause: "Pause",
+    loading: "Loading",
+    uploadingAudio: "Uploading audio",
+    processingAudio: "Processing audio",
+    finishingAnalysis: "Finishing analysis",
+    defaultDetectorLabel: "Advanced analysis",
+    uploadComplete: "Upload complete",
+    unexpectedStatus: "Received unexpected job status from server",
+    analysisTimeout: "Analysis took too long. Please try again.",
+    missingJobId: "The server did not return a job ID",
+    analysisError: "Analysis error",
+    missingAnalysisChords: "The server returned a result without chords",
+    noLocalFiles: "No local files loaded.",
+    retainedResult: "The previous result remains visible.",
+    legacyResult: "Legacy JSON",
+    localRunner: "Local runner",
+    previewLoaded: "A new audio preview is loaded. Chords still come from the selected JSON or the default result.",
+    chordListMissing: "The chord list is empty or missing",
+    resultShape: "Expected a result object with chords or a legacy chord array",
+    lyricShape: "Expected an array of lyric rows with text and optional start/end values",
+    defaultChordsError: "Could not load the default chord data",
+    defaultLyricsError: "Could not load the default lyrics data",
+    noMoreChords: "There are no more chords after this point.",
+    upcomingChords: "Upcoming chords:",
+    range: (start, end) => `${start} to ${end}`,
+    lyricsStart: (time) => `Lyrics begin at ${time}`,
+    lyricPosition: (estimated, current, total) => `${estimated ? "Estimated" : "Exact"} timing: line ${current} of ${total}`,
+    chordSegments: (count) => `${count} chord segments`,
+    currentFile: (name) => `Loaded now: ${name}`,
+    uploadingFile: (name) => `Uploading: ${name}`,
+    analyzedFile: (name, tempo) => `Analyzed: ${name}${tempo}`,
+    createdSegments: (count, detector) => `Created ${count} chord segments (${detector})`,
+    serverFailure: (message) => `The server could not analyze this file: ${message}`,
+    rowObject: (row) => `Row ${row} is not a valid chord object`,
+    rowTimes: (row) => `Row ${row} must contain finite start/end times`,
+    rowNegative: (row) => `Row ${row} starts at a negative time`,
+    rowDuration: (row) => `Row ${row} must end after it starts`,
+    rowOverlap: (row) => `Row ${row} is out of order or overlaps the previous row`,
+    rowChord: (row) => `Row ${row} must contain a chord name`,
+    localAudio: (name) => `Audio: ${name} (playback only)`,
+    localResult: (file, detector, count) => `Result: ${file} · ${detector} · ${count} chords`,
+    localLoadError: (file, message) => `Could not load ${file}: ${message}.`,
+    localChordCount: (count, detector) => `${count} chord segments · ${detector}`,
+    lyricsLoaded: (count, file) => `Loaded ${count} lines from ${file}`,
+    lyricsLoadError: (message) => `Could not load lyrics: ${message}`,
+  },
+  he: {
+    heroPlay: "הפעלת הסרטון",
+    heroPause: "השהיית הסרטון",
+    soundOn: "הפעלת קול",
+    soundOff: "השתקת קול",
+    play: "ניגון",
+    pause: "השהיה",
+    loading: "טוען",
+    uploadingAudio: "מעלה קובץ שמע",
+    processingAudio: "מעבד את השמע",
+    finishingAnalysis: "מסיים את הניתוח",
+    defaultDetectorLabel: "ניתוח מתקדם",
+    uploadComplete: "ההעלאה הושלמה",
+    unexpectedStatus: "השרת החזיר מצב משימה לא צפוי",
+    analysisTimeout: "הניתוח נמשך זמן רב מדי. אפשר לנסות שוב.",
+    missingJobId: "השרת לא החזיר מזהה משימה",
+    analysisError: "שגיאה בניתוח",
+    missingAnalysisChords: "השרת החזיר תוצאה בלי אקורדים",
+    noLocalFiles: "לא נטענו קבצים מקומיים.",
+    retainedResult: "התוצאה הקודמת נשארה מוצגת.",
+    legacyResult: "JSON ישן",
+    localRunner: "הרצה מקומית",
+    previewLoaded: "קובץ שמע חדש נטען. האקורדים עדיין מגיעים מקובץ התוצאה שנבחר או מברירת המחדל.",
+    chordListMissing: "רשימת האקורדים ריקה או חסרה",
+    resultShape: "נדרש אובייקט תוצאה עם chords או מערך אקורדים ישן",
+    lyricShape: "נדרש מערך שורות מילים עם text ואפשר גם start/end",
+    defaultChordsError: "לא הצלחתי לטעון את נתוני האקורדים המוגדרים כברירת מחדל",
+    defaultLyricsError: "לא הצלחתי לטעון את נתוני המילים המוגדרים כברירת מחדל",
+    noMoreChords: "אין עוד אקורדים אחרי הנקודה הזו.",
+    upcomingChords: "האקורדים הקרובים:",
+    range: (start, end) => `${start} עד ${end}`,
+    lyricsStart: (time) => `המילים יתחילו ב-${time}`,
+    lyricPosition: (estimated, current, total) => `${estimated ? "תזמון משוער" : "תזמון מדויק"}: שורה ${current} מתוך ${total}`,
+    chordSegments: (count) => `${count} מקטעי אקורדים`,
+    currentFile: (name) => `נטען כרגע: ${name}`,
+    uploadingFile: (name) => `מעלה קובץ: ${name}`,
+    analyzedFile: (name, tempo) => `נותח: ${name}${tempo}`,
+    createdSegments: (count, detector) => `נוצרו ${count} מקטעי אקורדים (${detector})`,
+    serverFailure: (message) => `השרת לא ניתח את הקובץ: ${message}`,
+    rowObject: (row) => `שורה ${row} אינה אובייקט אקורד תקין`,
+    rowTimes: (row) => `שורה ${row} חייבת לכלול זמני start/end סופיים`,
+    rowNegative: (row) => `שורה ${row} מתחילה בזמן שלילי`,
+    rowDuration: (row) => `שורה ${row} חייבת להסתיים אחרי זמן ההתחלה`,
+    rowOverlap: (row) => `שורה ${row} אינה מסודרת או חופפת לשורה הקודמת`,
+    rowChord: (row) => `שורה ${row} חייבת לכלול שם אקורד`,
+    localAudio: (name) => `שמע: ${name} (לניגון בלבד)`,
+    localResult: (file, detector, count) => `תוצאה: ${file} · ${detector} · ${count} אקורדים`,
+    localLoadError: (file, message) => `לא הצלחתי לטעון את ${file}: ${message}.`,
+    localChordCount: (count, detector) => `${count} מקטעי אקורדים · ${detector}`,
+    lyricsLoaded: (count, file) => `נטענו ${count} שורות מתוך ${file}`,
+    lyricsLoadError: (message) => `לא הצלחתי לטעון מילים: ${message}`,
+  },
+};
+const ui = UI_TEXT[PAGE_LANGUAGE];
 // ────────────────────────────────────────────────────────────────────────────
 
 const audio = document.querySelector("#audio");
@@ -15,10 +129,11 @@ const progressFill = document.querySelector("#progressFill");
 const playPauseBtn = document.querySelector("#playPauseBtn");
 const studioSeek = document.querySelector("#studioSeek");
 const audioFile = document.querySelector("#audioFile");
+const localAudioFile = document.querySelector("#localAudioFile");
+const chordsFile = document.querySelector("#chordsFile");
 const lyricsFile = document.querySelector("#lyricsFile");
 const audioFileName = document.querySelector("#audioFileName");
-const beatsPerChordInput = document.querySelector("#beatsPerChord");
-const detectorSelect = document.querySelector("#detectorSelect");
+const localResultsStatus = document.querySelector("#localResultsStatus");
 const timeline = document.querySelector("#timeline");
 const chordCount = document.querySelector("#chordCount");
 const upNext = document.querySelector("#upNext");
@@ -26,6 +141,12 @@ const nextLabel = document.querySelector("#nextLabel");
 const lyricsLine = document.querySelector("#lyricsLine");
 const lyricsStatus = document.querySelector("#lyricsStatus");
 const reanalyzeBtn = document.querySelector("#reanalyzeBtn");
+const detectorPicker = document.querySelector("#detectorPicker");
+const chordFormerOption = detectorPicker?.querySelector('[value="chordformer"]');
+if (chordFormerOption && isLoopbackUrl(BACKEND_URL) && BACKEND_URL === window.location.origin) {
+  chordFormerOption.hidden = false;
+  chordFormerOption.disabled = false;
+}
 const analysisAnimation = document.querySelector("#analysisAnimation");
 const analysisVideo = document.querySelector("#analysisVideo");
 const analysisVideoMute = document.querySelector("#analysisVideoMute");
@@ -48,6 +169,38 @@ let lastUploadedFile = null;
 let ambientFrame = null;
 let ambientPointer = { x: window.innerWidth / 2, y: window.innerHeight * 0.24 };
 let analysisProgressTimer = null;
+let analysisInProgress = false;
+let localAudioName = "";
+let localResultDetails = null;
+
+function resolveBackendUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const explicit = params.get("backend");
+  const stored = window.localStorage?.getItem("chordlab-backend-url");
+  const candidate = explicit ?? stored;
+
+  if (candidate) {
+    return normalizeBackendUrl(candidate);
+  }
+
+  const { protocol, hostname } = window.location;
+  if (hostname === "localhost" || hostname === "127.0.0.1") {
+    return window.location.origin;
+  }
+  if (protocol === "file:") {
+    return "http://localhost:8001";
+  }
+
+  return normalizeBackendUrl(REMOTE_BACKEND_URL);
+}
+
+function normalizeBackendUrl(url) {
+  return (url || "").trim().replace(/\/+$/, "");
+}
+
+function isLoopbackUrl(url) {
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(url);
+}
 
 if ("scrollRestoration" in history) {
   history.scrollRestoration = "manual";
@@ -79,11 +232,11 @@ window.addEventListener("pointermove", (event) => {
 
 function updateHeroVideoControls() {
   if (heroVideoPlay && heroVideo) {
-    heroVideoPlay.setAttribute("aria-label", heroVideo.paused ? "Play video" : "Pause video");
+    heroVideoPlay.setAttribute("aria-label", heroVideo.paused ? ui.heroPlay : ui.heroPause);
     heroVideoPlayIcon?.classList.toggle("is-paused", heroVideo.paused);
   }
   if (heroVideoMute && heroVideo) {
-    heroVideoMute.setAttribute("aria-label", heroVideo.muted ? "Sound on" : "Sound off");
+    heroVideoMute.setAttribute("aria-label", heroVideo.muted ? ui.soundOn : ui.soundOff);
     heroVideoSoundIcon?.classList.toggle("is-muted", heroVideo.muted);
   }
 }
@@ -233,7 +386,7 @@ function renderLyricLine(index, currentTime) {
   if (!line) {
     lyricsLine.innerHTML = "";
     if (lyricsStatus && lyrics.length) {
-      lyricsStatus.textContent = `המילים יתחילו ב-${formatTime(lyrics[0].start)}`;
+      lyricsStatus.textContent = ui.lyricsStart(formatTime(lyrics[0].start));
     }
     return;
   }
@@ -241,13 +394,18 @@ function renderLyricLine(index, currentTime) {
   const words = line.text.split(/\s+/).filter(Boolean);
   const lineDuration = Math.max(line.end - line.start, words.length * 0.25);
 
-  lyricsLine.innerHTML = words
-    .map((word, wordIndex) => {
-      const wordStart = line.start + (lineDuration * wordIndex) / Math.max(words.length, 1);
-      const chord = findChordAt(wordStart);
-      return `<span class="word" data-chord="${chord}">${word}</span>`;
-    })
-    .join(" ");
+  lyricsLine.replaceChildren();
+  words.forEach((word, wordIndex) => {
+    const wordStart = line.start + (lineDuration * wordIndex) / Math.max(words.length, 1);
+    const wordElement = document.createElement("span");
+    wordElement.className = "word";
+    wordElement.dataset.chord = findChordAt(wordStart);
+    wordElement.textContent = word;
+    lyricsLine.appendChild(wordElement);
+    if (wordIndex < words.length - 1) {
+      lyricsLine.append(" ");
+    }
+  });
 
   const currentWord = Math.min(
     words.length - 1,
@@ -257,8 +415,7 @@ function renderLyricLine(index, currentTime) {
   wordElements[currentWord]?.classList.add("active-word");
 
   if (lyricsStatus) {
-    const mode = line.estimated ? "תזמון משוער" : "תזמון מדויק";
-    lyricsStatus.textContent = `${mode}: שורה ${index + 1} מתוך ${lyrics.length}`;
+    lyricsStatus.textContent = ui.lyricPosition(line.estimated, index + 1, lyrics.length);
   }
 
   activeLyricIndex = index;
@@ -273,12 +430,14 @@ function renderTimeline() {
     const width = Math.max(((item.end - item.start) / total) * 2600, 92);
     segment.className = "segment";
     segment.type = "button";
+    segment.disabled = analysisInProgress;
     segment.style.setProperty("--segment-width", `${width}px`);
     segment.dataset.index = index;
-    segment.innerHTML = `
-      <strong>${item.chord}</strong>
-      <span>${formatTime(item.start)}-${formatTime(item.end)}</span>
-    `;
+    const chordLabel = document.createElement("strong");
+    const timeLabel = document.createElement("span");
+    chordLabel.textContent = item.chord;
+    timeLabel.textContent = `${formatTime(item.start)}-${formatTime(item.end)}`;
+    segment.append(chordLabel, timeLabel);
     segment.addEventListener("click", () => {
       audio.currentTime = item.start;
       audio.play();
@@ -286,7 +445,7 @@ function renderTimeline() {
     timeline.appendChild(segment);
   });
 
-  chordCount.textContent = `${chords.length} מקטעי אקורדים`;
+  chordCount.textContent = ui.chordSegments(chords.length);
 }
 
 function centerTimelineSegment(segment) {
@@ -315,18 +474,19 @@ function renderUpNext(index) {
   upNext.innerHTML = "";
 
   if (!nextChords.length) {
-    nextLabel.textContent = "אין עוד אקורדים אחרי הנקודה הזו.";
+    nextLabel.textContent = ui.noMoreChords;
     return;
   }
 
-  nextLabel.textContent = "האקורדים הקרובים:";
+  nextLabel.textContent = ui.upcomingChords;
   nextChords.forEach((item) => {
     const card = document.createElement("div");
     card.className = "next-card";
-    card.innerHTML = `
-      <strong>${item.chord}</strong>
-      <span>${formatTime(item.start)}-${formatTime(item.end)}</span>
-    `;
+    const chordLabel = document.createElement("strong");
+    const timeLabel = document.createElement("span");
+    chordLabel.textContent = item.chord;
+    timeLabel.textContent = `${formatTime(item.start)}-${formatTime(item.end)}`;
+    card.append(chordLabel, timeLabel);
     upNext.appendChild(card);
   });
 }
@@ -356,18 +516,27 @@ function setActiveChord(index) {
 
   const item = chords[index];
   currentChord.textContent = item.chord;
-  currentRange.textContent = `${formatTime(item.start)} עד ${formatTime(item.end)}`;
+  currentRange.textContent = ui.range(formatTime(item.start), formatTime(item.end));
   updateLyricsChord(item.chord);
   renderUpNext(index);
   activeIndex = index;
 }
 
 function setAnalysisUi(isAnalyzing) {
+  if (isAnalyzing) {
+    audio.pause();
+  }
+  if (playPauseBtn) {
+    playPauseBtn.disabled = isAnalyzing;
+  }
+  for (const segment of timeline.querySelectorAll("button.segment")) {
+    segment.disabled = isAnalyzing;
+  }
   analysisAnimation?.toggleAttribute("hidden", !isAnalyzing);
   audio.closest(".main-chord-display")?.classList.toggle("is-analyzing", isAnalyzing);
   if (analysisVideo) {
     if (isAnalyzing) {
-      setAnalysisProgress(8, "Uploading audio");
+      setAnalysisProgress(8, ui.uploadingAudio);
       analysisVideo.currentTime = 0;
       analysisVideo.play().catch(() => {});
       startAnalysisProgressLoop();
@@ -375,7 +544,7 @@ function setAnalysisUi(isAnalyzing) {
       stopAnalysisProgressLoop();
       analysisVideo.pause();
       analysisVideo.currentTime = 0;
-      setAnalysisProgress(0, "Loading");
+      setAnalysisProgress(0, ui.loading);
     }
     updateAnalysisVideoControls();
   }
@@ -383,7 +552,7 @@ function setAnalysisUi(isAnalyzing) {
 
 function updateAnalysisVideoControls() {
   if (analysisVideoMute && analysisVideo) {
-    analysisVideoMute.setAttribute("aria-label", analysisVideo.muted ? "Sound on" : "Sound off");
+    analysisVideoMute.setAttribute("aria-label", analysisVideo.muted ? ui.soundOn : ui.soundOff);
     analysisVideoSoundIcon?.classList.toggle("is-muted", analysisVideo.muted);
   }
 }
@@ -409,7 +578,7 @@ function startAnalysisProgressLoop() {
 
     const currentWidth = Number.parseFloat(analysisProgressFill.style.width || "0");
     if (currentWidth < 88) {
-      setAnalysisProgress(Math.min(currentWidth + 4, 88), "Processing audio");
+      setAnalysisProgress(Math.min(currentWidth + 4, 88), ui.processingAudio);
     }
   }, 1600);
 }
@@ -436,16 +605,21 @@ function updatePlaybackUi() {
   if (playPauseBtn) {
     const isPlaying = !audio.paused && !audio.ended;
     playPauseBtn.classList.toggle("is-playing", isPlaying);
-    playPauseBtn.setAttribute("aria-label", isPlaying ? "Pause" : "Play");
+    playPauseBtn.setAttribute("aria-label", isPlaying ? ui.pause : ui.play);
   }
   setActiveChord(index);
   renderLyricLine(lyricIndex, currentTime);
 }
 
-function loadSelectedAudioPreview(file) {
+function loadSelectedAudioPreview(file, options = {}) {
   if (!file) {
     return;
   }
+
+  const {
+    updateUploadStatus = true,
+    announcePreview = true,
+  } = options;
 
   if (selectedAudioUrl) {
     URL.revokeObjectURL(selectedAudioUrl);
@@ -461,31 +635,39 @@ function loadSelectedAudioPreview(file) {
   elapsed.textContent = "0:00";
   duration.textContent = "0:00";
   progressFill.style.width = "0%";
-  currentRange.textContent = "קובץ חדש נטען. האקורדים עדיין מגיעים מקובץ ה-JSON שנבחר או מברירת המחדל";
+  if (announcePreview) {
+    currentRange.textContent = ui.previewLoaded;
+  }
 
-  if (audioFileName) {
-    audioFileName.textContent = `נטען כרגע: ${file.name}`;
+  if (updateUploadStatus && audioFileName) {
+    audioFileName.textContent = ui.currentFile(file.name);
   }
 
   updatePlaybackUi();
 }
 
 async function analyzeSelectedAudio(file) {
-  if (!file) {
+  if (!file || analysisInProgress) {
     return;
   }
 
-  const detector = detectorSelect?.value || "madmom";
-  const detectorLabel = detectorSelect?.options[detectorSelect.selectedIndex]?.text || detector;
+  const detector = chordFormerOption?.disabled === false && detectorPicker.value === "chordformer"
+    ? "chordformer"
+    : DEFAULT_DETECTOR;
+  const detectorLabel = detector === "chordformer" ? "ChordFormer" : ui.defaultDetectorLabel;
   const formData = new FormData();
   formData.append("audio", file);
-  formData.append("beatsPerChord", beatsPerChordInput?.value || "4");
+  formData.append("beatsPerChord", DEFAULT_BEATS_PER_CHORD);
   formData.append("detector", detector);
 
   if (audioFileName) {
-    audioFileName.textContent = `מעלה קובץ: ${file.name}`;
+    audioFileName.textContent = ui.uploadingFile(file.name);
   }
   currentRange.textContent = "";
+  analysisInProgress = true;
+  for (const control of [audioFile, detectorPicker, reanalyzeBtn]) {
+    if (control) control.disabled = true;
+  }
   setAnalysisUi(true);
 
   try {
@@ -498,19 +680,19 @@ async function analyzeSelectedAudio(file) {
     if (!uploadRes.ok) throw new Error(uploadData.error || `HTTP ${uploadRes.status}`);
 
     if (Array.isArray(uploadData.chords)) {
-      setAnalysisProgress(100, "Finishing analysis");
+      setAnalysisProgress(100, ui.finishingAnalysis);
       applyAnalysisResult(uploadData, file, detectorLabel);
       return;
     }
 
     const jobId = uploadData.jobId;
     if (!jobId) {
-      throw new Error("השרת לא החזיר מזהה משימה");
+      throw new Error(ui.missingJobId);
     }
     if (audioFileName) {
       audioFileName.textContent = file.name;
     }
-    setAnalysisProgress(34, "Upload complete");
+    setAnalysisProgress(34, ui.uploadComplete);
     startAnalysisProgressLoop();
 
     // 2. Poll until done
@@ -532,13 +714,13 @@ async function analyzeSelectedAudio(file) {
             resolve(job);
           } else if (job.status === "error") {
             clearInterval(interval);
-            reject(new Error(job.error || "שגיאה בניתוח"));
+            reject(new Error(job.error || ui.analysisError));
           } else if (job.status !== "pending" && job.status !== "processing") {
             clearInterval(interval);
-            reject(new Error("Received unexpected job status from server"));
+            reject(new Error(ui.unexpectedStatus));
           } else if (Date.now() - pollingStartedAt > ANALYSIS_MAX_WAIT_MS) {
             clearInterval(interval);
-            reject(new Error("Analysis took too long. Please try again."));
+            reject(new Error(ui.analysisTimeout));
           }
         } catch (err) {
           clearInterval(interval);
@@ -548,7 +730,7 @@ async function analyzeSelectedAudio(file) {
     });
 
     // 3. Load results
-    setAnalysisProgress(100, "Finishing analysis");
+    setAnalysisProgress(100, ui.finishingAnalysis);
     applyAnalysisResult(result, file, detectorLabel);
 
   } catch (error) {
@@ -556,15 +738,19 @@ async function analyzeSelectedAudio(file) {
     if (audioFileName) {
       audioFileName.textContent = `${file.name}`;
     }
-    currentRange.textContent = `השרת לא ניתח את הקובץ: ${error.message}`;
+    currentRange.textContent = ui.serverFailure(error.message);
   } finally {
+    analysisInProgress = false;
+    for (const control of [audioFile, detectorPicker, reanalyzeBtn]) {
+      if (control) control.disabled = false;
+    }
     setAnalysisUi(false);
   }
 }
 
 function applyAnalysisResult(result, file, detectorLabel) {
   if (!Array.isArray(result.chords)) {
-    throw new Error("השרת החזיר תוצאה בלי אקורדים");
+    throw new Error(ui.missingAnalysisChords);
   }
 
   if (selectedAudioUrl) {
@@ -582,9 +768,9 @@ function applyAnalysisResult(result, file, detectorLabel) {
 
   const tempoText = result.tempo ? ` · ${Math.round(result.tempo)} BPM` : "";
   if (audioFileName) {
-    audioFileName.textContent = `נותח: ${file.name}${tempoText}`;
+    audioFileName.textContent = ui.analyzedFile(file.name, tempoText);
   }
-  currentRange.textContent = `נוצרו ${result.chords.length} מקטעי אקורדים (${detectorLabel})`;
+  currentRange.textContent = ui.createdSegments(result.chords.length, detectorLabel);
 }
 
 function absoluteBackendUrl(path) {
@@ -600,11 +786,85 @@ function absoluteBackendUrl(path) {
 }
 
 function validateChordRows(rows) {
-  return Array.isArray(rows) && rows.every((row) => (
-    Number.isFinite(row.start)
-    && Number.isFinite(row.end)
-    && typeof row.chord === "string"
-  ));
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new Error(ui.chordListMissing);
+  }
+
+  let previousEnd = -Infinity;
+  return rows.map((row, index) => {
+    const rowNumber = index + 1;
+    if (!row || typeof row !== "object" || Array.isArray(row)) {
+      throw new Error(ui.rowObject(rowNumber));
+    }
+
+    const { start, end } = row;
+    const chord = typeof row.chord === "string" ? row.chord.trim() : "";
+    if (!Number.isFinite(start) || !Number.isFinite(end)) {
+      throw new Error(ui.rowTimes(rowNumber));
+    }
+    if (start < 0) {
+      throw new Error(ui.rowNegative(rowNumber));
+    }
+    if (end <= start) {
+      throw new Error(ui.rowDuration(rowNumber));
+    }
+    if (start < previousEnd) {
+      throw new Error(ui.rowOverlap(rowNumber));
+    }
+    if (!chord) {
+      throw new Error(ui.rowChord(rowNumber));
+    }
+
+    previousEnd = end;
+    return { ...row, start, end, chord };
+  });
+}
+
+function parseChordResult(parsed) {
+  if (Array.isArray(parsed)) {
+    return {
+      rows: validateChordRows(parsed),
+      detector: ui.legacyResult,
+    };
+  }
+
+  if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.chords)) {
+    throw new Error(ui.resultShape);
+  }
+
+  const detector = typeof parsed.detector === "string" && parsed.detector.trim()
+    ? parsed.detector.trim()
+    : ui.localRunner;
+  return {
+    rows: validateChordRows(parsed.chords),
+    detector,
+  };
+}
+
+function renderLocalResultsStatus(errorMessage = "") {
+  if (!localResultsStatus) {
+    return;
+  }
+
+  if (errorMessage) {
+    localResultsStatus.dataset.state = "error";
+    localResultsStatus.textContent = `${errorMessage} ${ui.retainedResult}`;
+    return;
+  }
+
+  delete localResultsStatus.dataset.state;
+  const details = [];
+  if (localAudioName) {
+    details.push(ui.localAudio(localAudioName));
+  }
+  if (localResultDetails) {
+    details.push(ui.localResult(
+      localResultDetails.fileName,
+      localResultDetails.detector,
+      localResultDetails.count,
+    ));
+  }
+  localResultsStatus.textContent = details.length ? details.join(" | ") : ui.noLocalFiles;
 }
 
 async function loadSelectedChordsFile(file) {
@@ -615,16 +875,18 @@ async function loadSelectedChordsFile(file) {
   try {
     const text = await file.text();
     const parsed = JSON.parse(text);
+    const result = parseChordResult(parsed);
 
-    if (!validateChordRows(parsed)) {
-      throw new Error("הקובץ צריך להיות מערך של start/end/chord");
-    }
-
-    setChords(parsed);
-    currentRange.textContent = `נטענו ${parsed.length} אקורדים מתוך ${file.name}`;
-    chordCount.textContent = `${parsed.length} מקטעי אקורדים (${file.name})`;
+    setChords(result.rows);
+    localResultDetails = {
+      count: result.rows.length,
+      detector: result.detector,
+      fileName: file.name,
+    };
+    chordCount.textContent = ui.localChordCount(result.rows.length, result.detector);
+    renderLocalResultsStatus();
   } catch (error) {
-    currentRange.textContent = `לא הצלחתי לטעון JSON: ${error.message}`;
+    renderLocalResultsStatus(ui.localLoadError(file.name, error.message));
   }
 }
 
@@ -654,7 +916,7 @@ async function loadSelectedLyricsFile(file) {
     const parsed = JSON.parse(text);
 
     if (!validateLyricRows(parsed)) {
-      throw new Error("הקובץ צריך להיות מערך של שורות עם text ואפשר גם start/end");
+      throw new Error(ui.lyricShape);
     }
 
     lyrics = parsed;
@@ -663,18 +925,21 @@ async function loadSelectedLyricsFile(file) {
     renderLyricLine(findLyricIndex(audio.currentTime), audio.currentTime);
 
     if (lyricsStatus) {
-      lyricsStatus.textContent = `נטענו ${lyrics.length} שורות מתוך ${file.name}`;
+      lyricsStatus.textContent = ui.lyricsLoaded(lyrics.length, file.name);
     }
   } catch (error) {
     if (lyricsStatus) {
-      lyricsStatus.textContent = `לא הצלחתי לטעון מילים: ${error.message}`;
+      lyricsStatus.textContent = ui.lyricsLoadError(error.message);
     }
   }
 }
 
 async function loadChords() {
   try {
-    const response = await fetch(`data/chords/song2_chords_madmom_only.json?v=${Date.now()}`, { cache: "no-store" });
+    const response = await fetch(
+      `${DEMO_DATA_URL}/data/chords/song_chords_advanced.json?v=${Date.now()}`,
+      { cache: "no-store" },
+    );
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
@@ -684,14 +949,17 @@ async function loadChords() {
     setActiveChord(0);
   } catch (error) {
     currentChord.textContent = "!";
-    currentRange.textContent = "לא הצלחתי לטעון data/chords/song2_chords_madmom_only.json";
+    currentRange.textContent = ui.defaultChordsError;
     chordCount.textContent = error.message;
   }
 }
 
 async function loadLyrics() {
   try {
-    const response = await fetch(`data/lyrics/lyrics.json?v=${Date.now()}`, { cache: "no-store" });
+    const response = await fetch(
+      `${DEMO_DATA_URL}/data/lyrics/lyrics.json?v=${Date.now()}`,
+      { cache: "no-store" },
+    );
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
@@ -701,7 +969,7 @@ async function loadLyrics() {
     renderLyricLine(0, 0);
   } catch (error) {
     if (lyricsStatus) {
-      lyricsStatus.textContent = `לא הצלחתי לטעון data/lyrics/lyrics.json: ${error.message}`;
+      lyricsStatus.textContent = `${ui.defaultLyricsError}: ${error.message}`;
     }
   }
 }
@@ -737,6 +1005,27 @@ audioFile?.addEventListener("change", (event) => {
     if (reanalyzeBtn) reanalyzeBtn.hidden = false;
   }
   analyzeSelectedAudio(file);
+});
+
+localAudioFile?.addEventListener("change", (event) => {
+  const file = event.target.files?.[0];
+  if (!file) {
+    return;
+  }
+
+  loadSelectedAudioPreview(file, {
+    updateUploadStatus: false,
+    announcePreview: false,
+  });
+  localAudioName = file.name;
+  renderLocalResultsStatus();
+  event.target.value = "";
+});
+
+chordsFile?.addEventListener("change", async (event) => {
+  const file = event.target.files?.[0];
+  await loadSelectedChordsFile(file);
+  event.target.value = "";
 });
 
 reanalyzeBtn?.addEventListener("click", () => {

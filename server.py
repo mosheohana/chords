@@ -30,7 +30,9 @@ import json
 import mimetypes
 import os
 import shutil
+import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -42,6 +44,8 @@ ROOT = Path(__file__).resolve().parent
 GENERATED_DIR = ROOT / "generated"
 UPLOADS_DIR = GENERATED_DIR / "uploads"
 DEFAULT_PORT = 8001
+CHORDFORMER_TIMEOUT_SECONDS = 9 * 60
+_chordformer_lock = threading.Lock()
 
 # In-memory job store: {job_id: {status, chords, error, created_at}}
 _jobs: dict = {}
@@ -50,8 +54,39 @@ _jobs_lock = threading.Lock()
 JOB_TTL = 60 * 30  # clean up jobs older than 30 minutes
 
 
+def _write_log_line(message: str, stream=None):
+    """Write a log line without allowing console encoding failures to escape."""
+    output = stream or sys.stdout
+    try:
+        print(message, file=output, flush=True)
+        return
+    except UnicodeEncodeError:
+        encoding = getattr(output, "encoding", None) or "ascii"
+        try:
+            safe_message = message.encode(
+                encoding, errors="backslashreplace"
+            ).decode(encoding)
+        except (LookupError, UnicodeError):
+            safe_message = message.encode(
+                "ascii", errors="backslashreplace"
+            ).decode("ascii")
+    except Exception:
+        # Closed or detached logging streams must not affect request handling.
+        return
+
+    try:
+        print(safe_message, file=output, flush=True)
+    except Exception:
+        # Logging must never abort an upload request or background job.
+        return
+
+
 def _log(message: str):
-    print(f"[server] {message}", flush=True)
+    _write_log_line(f"[server] {message}")
+
+
+def _perf_now() -> float:
+    return time.perf_counter()
 
 
 def _cors_headers():
@@ -106,7 +141,66 @@ def _run_job(job_id: str, file_path: str, detector: str, beats_per_chord: int, m
             })
 
 
+def _run_chordformer(file_path):
+    python_value = os.environ.get("CHORDLAB_CHORDFORMER_PYTHON")
+    repo_value = os.environ.get("CHORDLAB_CHORDFORMER_REPO")
+    if not python_value or not repo_value:
+        raise RuntimeError("ChordFormer is not configured on this server.")
+    python = Path(python_value).resolve()
+    repo = Path(repo_value).resolve()
+    if not python.is_file() or not (repo / "chord_recognition.py").is_file():
+        raise RuntimeError("The ChordFormer Python or model path is unavailable.")
+    checkpoints = [
+        repo / "cache_data" / f"chordformer_head16(1.0,1.0)_s{fold}.best.sdict"
+        for fold in range(5)
+    ]
+    if not all(path.is_file() and path.stat().st_size > 0 for path in checkpoints):
+        raise RuntimeError("ChordFormer requires all five pretrained checkpoint files.")
+
+    if not _chordformer_lock.acquire(blocking=False):
+        raise RuntimeError("ChordFormer is already analyzing a file. Try again when it finishes.")
+    try:
+        with tempfile.TemporaryDirectory(prefix="chordlab-chordformer-") as temp:
+            result_path = Path(temp) / "analysis.json"
+            env = os.environ.copy()
+            env.setdefault("OMP_NUM_THREADS", "4")
+            env.setdefault("MKL_NUM_THREADS", "4")
+            command = [
+                str(python), str(ROOT / "scripts" / "run_chordformer.py"),
+                str(Path(file_path).resolve()), "--python", str(python),
+                "--repo", str(repo), "--lab-output", str(Path(temp) / "analysis.lab"),
+                "--json-output", str(result_path),
+                "--timeout-seconds", str(CHORDFORMER_TIMEOUT_SECONDS),
+            ]
+            result = subprocess.run(
+                command, cwd=ROOT, env=env, capture_output=True,
+                encoding="utf-8", errors="replace",
+            )
+            if result.returncode != 0:
+                _log(f"ChordFormer runner error: {result.stderr[-4000:]}")
+                raise RuntimeError("ChordFormer could not analyze this file. Check the local server log.")
+            return json.loads(result_path.read_text(encoding="utf-8"))["chords"], None
+    finally:
+        _chordformer_lock.release()
+
+
 def _run_detector(file_path, detector, beats_per_chord, min_duration):
+    started_at = _perf_now()
+    _log(f"detector {detector} dispatch started file={Path(file_path).name}")
+    if detector == "chordformer":
+        return _run_chordformer(file_path)
+    if detector in {"advanced", "advanced_simple"}:
+        from chord_detector_advanced import detect_chords_advanced
+        chords, tempo = detect_chords_advanced(
+            file_path,
+            min_duration=min_duration,
+            simple=detector == "advanced_simple",
+            prefer_madmom=True,
+        )
+        result = chords, tempo
+        _log(f"detector {detector} dispatch finished elapsed_s={_perf_now() - started_at:.2f}")
+        return result
+
     if detector == "hmm":
         from chord_detector_hmm import detect_chords_hmm, chords_to_dicts
         chords, tempo = detect_chords_hmm(
@@ -118,19 +212,25 @@ def _run_detector(file_path, detector, beats_per_chord, min_duration):
             include_inversions=False,
             compare_naive=False,
         )
-        return chords_to_dicts(chords), tempo
+        result = chords_to_dicts(chords), tempo
+        _log(f"detector {detector} dispatch finished elapsed_s={_perf_now() - started_at:.2f}")
+        return result
 
     if detector == "madmom":
         from chord_detector_madmom import detect_chords, chords_to_dicts
         chords = detect_chords(file_path, min_duration=min_duration)
-        return chords_to_dicts(chords), None
+        result = chords_to_dicts(chords), None
+        _log(f"detector {detector} dispatch finished elapsed_s={_perf_now() - started_at:.2f}")
+        return result
 
     if detector == "pro":
         from chord_detector_pro import detect_with_madmom, chords_to_dicts
         chords, tempo = detect_with_madmom(
             file_path, min_dur=min_duration, beats_per_chord=beats_per_chord
         )
-        return chords_to_dicts(chords), tempo
+        result = chords_to_dicts(chords), tempo
+        _log(f"detector {detector} dispatch finished elapsed_s={_perf_now() - started_at:.2f}")
+        return result
 
     if detector == "bp":
         from chord_detector_bp import get_notes_from_audio, detect_chords_by_beats, chords_to_dicts
@@ -138,12 +238,16 @@ def _run_detector(file_path, detector, beats_per_chord, min_duration):
         chords, tempo = detect_chords_by_beats(
             file_path, note_events, beats_per_chord=beats_per_chord
         )
-        return chords_to_dicts(chords), tempo
+        result = chords_to_dicts(chords), tempo
+        _log(f"detector {detector} dispatch finished elapsed_s={_perf_now() - started_at:.2f}")
+        return result
 
     # default: "basic"
     from chord_detector_basic import detect_chords_by_beats, chords_to_dicts
     chords, tempo = detect_chords_by_beats(file_path, beats_per_chord=beats_per_chord)
-    return chords_to_dicts(chords), tempo
+    result = chords_to_dicts(chords), tempo
+    _log(f"detector {detector} dispatch finished elapsed_s={_perf_now() - started_at:.2f}")
+    return result
 
 
 def _cleanup_old_jobs():
@@ -175,6 +279,14 @@ class ChordRequestHandler(SimpleHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204)
         self.end_headers()
+
+    def send_head(self):
+        path = Path(self.translate_path(self.path)).resolve()
+        private_root = ROOT / "tmp"
+        if path == private_root or private_root in path.parents:
+            self.send_error(404)
+            return None
+        return super().send_head()
 
     def do_GET(self):
         path = self.path.split("?")[0]
@@ -218,6 +330,15 @@ class ChordRequestHandler(SimpleHTTPRequestHandler):
             return
 
         detector       = (form.getfirst("detector", "madmom") or "madmom").strip().lower()
+        origin = self.headers.get("Origin")
+        host = self.headers.get("Host", "")
+        if detector == "chordformer" and (
+            self.client_address[0] != "127.0.0.1"
+            or host.partition(":")[0].lower() not in {"localhost", "127.0.0.1"}
+            or (origin is not None and origin != f"http://{host}")
+        ):
+            self.send_json({"error": "ChordFormer is available from the local studio only."}, status=403)
+            return
         beats_per_chord = self.parse_int(form, "beatsPerChord", default=4, minimum=1)
         min_duration    = self.parse_float(form, "minDuration", default=0.5, minimum=0.1)
 
@@ -298,7 +419,7 @@ class ChordRequestHandler(SimpleHTTPRequestHandler):
         return mime or super().guess_type(path)
 
     def log_message(self, fmt, *args):
-        print(f"[{self.address_string()}] {fmt % args}", flush=True)
+        _write_log_line(f"[{self.address_string()}] {fmt % args}")
 
 
 # ---------------------------------------------------------------------------
@@ -310,7 +431,8 @@ def main():
         port = int(sys.argv[1])
     else:
         port = int(os.environ.get("PORT", DEFAULT_PORT))
-    server = ThreadingHTTPServer(("0.0.0.0", port), ChordRequestHandler)
+    host = "127.0.0.1" if os.environ.get("CHORDLAB_CHORDFORMER_REPO") else "0.0.0.0"
+    server = ThreadingHTTPServer((host, port), ChordRequestHandler)
     _log(f"ChordLab API listening on port {port}")
     server.serve_forever()
 

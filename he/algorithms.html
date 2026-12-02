@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>איך ChordLab מזהה אקורדים</title>
+    <link rel="icon" href="data:,">
+    <script>
+      const savedTheme = localStorage.getItem("chordlab-theme");
+      if (savedTheme === "light") {
+        document.documentElement.dataset.theme = "light";
+      }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preload" href="../media/fonts/chordlab-handwriting.woff2?v=aligned-3" as="font" type="font/woff2" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../style.css?v=original-bilingual-3">
+    <link rel="stylesheet" href="style.css?v=original-bilingual-7">
+  </head>
+  <body>
+    <div class="studio-layout info-page">
+      <header class="top-bar site-header">
+        <div class="header-brand">
+          <a class="brand technical-label" href="index.html#top" lang="en" dir="ltr">ChordLab</a>
+          <button id="themeToggle" class="theme-toggle" type="button" aria-label="מעבר למצב בהיר" aria-pressed="false">
+            <span class="theme-toggle-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false">
+                <path d="M12 3.2a4.3 4.3 0 0 1 4.3 4.3c0 1.5-.8 2.7-1.8 3.6-.9.8-1.6 1.5-1.8 2.4h-1.4c-.2-.9-.9-1.6-1.8-2.4-1-.9-1.8-2.1-1.8-3.6A4.3 4.3 0 0 1 12 3.2Z"></path>
+                <path d="M9.5 16.2h5"></path>
+                <path d="M10.1 19h3.8"></path>
+              </svg>
+            </span>
+          </button>
+        </div>
+        <nav aria-label="ניווט ראשי">
+          <a href="index.html#workspace">סטודיו</a>
+          <a href="algorithms.html" aria-current="page">אלגוריתמים</a>
+          <a class="language-link technical-label" href="../algorithms.html" lang="en" hreflang="en" dir="ltr">English</a>
+        </nav>
+      </header>
+
+      <main>
+        <section class="algorithm-hero" aria-labelledby="algorithmHeroTitle">
+          <div>
+            <p class="eyebrow">מאחורי הצליל</p>
+            <h1 id="algorithmHeroTitle">איך אנחנו מנסים למצוא אקורדים?</h1>
+            <p>כל אלגוריתם עובד קצת אחרת. חלקם מבוססי בינה מלאכותית, וחלקם מחפשים בכל תיבה את התווים המרכזיים שמגדירים את ההרמוניה.</p>
+            <a class="primary-link" href="index.html#workspace">חזרה לסטודיו</a>
+          </div>
+          <img src="https://images.unsplash.com/photo-1511379938547-c1f69419868d?auto=format&fit=crop&w=1200&q=80" alt="סטודיו מוזיקה ביתי עם כלי נגינה ותאורה חמה">
+        </section>
+
+        <section class="algorithm-grid" aria-label="אלגוריתמים לזיהוי אקורדים">
+          <article class="algorithm-card">
+            <img src="https://images.unsplash.com/photo-1520523839897-bd0b52f945a0?auto=format&fit=crop&w=900&q=80" alt="קלידי פסנתר באור רך">
+            <div>
+              <p class="eyebrow">מהיר</p>
+              <h2 lang="en" dir="ltr">Basic</h2>
+              <p><span class="technical-label" lang="en">Basic</span> מסתכל על הצבע של הצלילים בכל רגע, בודק אילו תווים בולטים ומשווה אותם לתבניות פשוטות של אקורדים כמו מז'ור ומינור.</p>
+              <p class="algorithm-note">מתאים כשרוצים תשובה מהירה וניסיון ראשון.</p>
+            </div>
+          </article>
+
+          <article class="algorithm-card">
+            <img src="https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&w=900&q=80" alt="גיטרה בחדר הקלטות">
+            <div>
+              <p class="eyebrow">מודל עמוק</p>
+              <h2 lang="en" dir="ltr">Madmom</h2>
+              <p><span class="technical-label" lang="en">Madmom</span> משתמש במודל שלמד לזהות אקורדים מתוך דוגמאות רבות. במקום להשוות רק תבניות, הוא מנסה להבין את הרצף המוזיקלי כמו מאזין מנוסה.</p>
+              <p class="algorithm-note">מתאים כשמעדיפים דיוק על מהירות.</p>
+            </div>
+          </article>
+
+          <article class="algorithm-card">
+            <img src="https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?auto=format&fit=crop&w=900&q=80" alt="מוזיקאי מנגן בגיטרה על במה">
+            <div>
+              <p class="eyebrow">מעבר סטודיו</p>
+              <h2 lang="en" dir="ltr">Pro</h2>
+              <p><span class="technical-label" lang="en">Pro</span> משתמש בקצב של השיר, מחלק אותו לחלונות מוזיקליים ובוחר אקורד מתוך אוצר רחב יותר שכולל גם <span class="technical-label" lang="en">7, maj7, sus, dim</span>.</p>
+              <p class="algorithm-note">מתאים כשמוכנים לחכות לתוצאה עשירה יותר.</p>
+            </div>
+          </article>
+
+          <article class="algorithm-card">
+            <img src="https://images.unsplash.com/photo-1507838153414-b4b713384a76?auto=format&fit=crop&w=900&q=80" alt="תווים כתובים ופסנתר">
+            <div>
+              <p class="eyebrow">קודם התווים</p>
+              <h2 lang="en" dir="ltr">Basic Pitch</h2>
+              <p><span class="technical-label" lang="en">Basic Pitch</span> מנסה לזהות תווים בודדים מתוך ההקלטה. אחר כך <span class="technical-label" lang="en">ChordLab</span> מקבץ אותם לפי זמן ומנסה להבין איזה אקורד הם יוצרים יחד.</p>
+              <p class="algorithm-note">מתאים כשיש כלי נגינה ברורים ומעט עומס בהקלטה.</p>
+            </div>
+          </article>
+        </section>
+
+        <section class="algorithm-summary">
+          <div class="section-kicker">בחירה מהירה</div>
+          <h2>אז במה לבחור?</h2>
+          <div class="summary-grid">
+            <p><strong>ניתוח מהיר?</strong> התחילו עם <span class="technical-label" lang="en">Basic</span>.</p>
+            <p><strong>מדויק אבל רק מז'ור ומינור?</strong> נסו <span class="technical-label" lang="en">Madmom</span>.</p>
+            <p><strong>ניתוח מדויק ומגוון?</strong> נסו <span class="technical-label" lang="en">Pro</span>.</p>
+            <p><strong>יש מנגינה ברורה?</strong> בדקו <span class="technical-label" lang="en">Basic Pitch</span>.</p>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer class="site-footer">
+      <a class="github-link technical-label" href="https://github.com/mosheohana/chords" target="_blank" rel="noreferrer" lang="en" dir="ltr"><span>GitHub</span></a>
+    </footer>
+    <script>
+      (() => {
+        const themeToggle = document.querySelector("#themeToggle");
+        if (!themeToggle) return;
+        const applyTheme = (theme) => {
+          document.documentElement.dataset.theme = theme;
+          const isLight = theme === "light";
+          themeToggle.setAttribute("aria-pressed", String(isLight));
+          themeToggle.setAttribute("aria-label", isLight ? "מעבר למצב כהה" : "מעבר למצב בהיר");
+        };
+        applyTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+        themeToggle.addEventListener("click", () => {
+          const nextTheme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+          localStorage.setItem("chordlab-theme", nextTheme);
+          applyTheme(nextTheme);
+        });
+      })();
+    </script>
+  </body>
+</html>

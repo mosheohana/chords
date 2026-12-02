@@ -2,7 +2,9 @@
 # Install with: pip install -r requirements.txt
 
 # Build tools (must come first)
-Cython==3.0.11
+# madmom 0.16.1 builds reliably on Windows with Cython 0.29.x
+Cython==0.29.36; platform_system == "Windows"
+Cython==3.0.11; platform_system != "Windows"
 numpy==1.26.4
 
 # Audio loading & analysis

@@ -1,0 +1,136 @@
+html[lang="he"] body {
+  font-family: "ChordLab Handwriting", "Rubik", Arial, "Noto Sans Hebrew", sans-serif;
+  font-kerning: none;
+  letter-spacing: -0.055em;
+  text-rendering: geometricPrecision;
+}
+
+html[lang="he"] .technical-label,
+html[lang="he"] :lang(en),
+html[lang="he"] input,
+html[lang="he"] select,
+html[lang="he"] option {
+  font-family: "Rubik", Arial, sans-serif;
+  font-kerning: auto;
+  letter-spacing: normal;
+}
+
+html[lang="he"] .hero-copy,
+html[lang="he"] .upload-card,
+html[lang="he"] .algorithm-selector,
+html[lang="he"] .local-results-card,
+html[lang="he"] .algorithm-hero,
+html[lang="he"] .algorithm-card,
+html[lang="he"] .algorithm-summary {
+  text-align: right;
+}
+
+html[lang="he"] .hero-text,
+html[lang="he"] .algorithm-hero p,
+html[lang="he"] .algorithm-card p,
+html[lang="he"] .summary-grid p,
+html[lang="he"] .file-name,
+html[lang="he"] .control-help {
+  font-size: 1.72rem;
+  line-height: 1.35;
+}
+
+html[lang="he"] .hero-copy h1 {
+  max-width: 780px;
+  font-size: clamp(3.5rem, 7vw, 7rem);
+  line-height: 0.98;
+}
+
+html[lang="he"] .hero-copy .eyebrow,
+html[lang="he"] .section-kicker {
+  font-size: 1.5rem;
+}
+
+html[lang="he"] nav a:not(.technical-label),
+html[lang="he"] .primary-link,
+html[lang="he"] .file-picker > span,
+html[lang="he"] .reanalyze-btn {
+  font-size: 1.82rem;
+  line-height: 1;
+}
+
+html[lang="he"] .language-link.technical-label {
+  font-size: 0.82rem;
+}
+
+html[lang="he"] .upload-card h2,
+html[lang="he"] .algorithm-selector h2,
+html[lang="he"] .local-results-card h2 {
+  font-size: 1.65rem;
+  line-height: 1;
+}
+
+html[lang="he"] .timeline,
+html[lang="he"] .studio-player,
+html[lang="he"] .analysis-progress-track {
+  direction: ltr;
+}
+
+html[lang="he"] .section-heading,
+html[lang="he"] .analysis-progress-head {
+  direction: rtl;
+}
+
+html[lang="he"] .file-picker select {
+  text-align: left;
+}
+
+html[lang="he"] .language-link {
+  direction: ltr;
+}
+
+html[lang="he"] .algorithm-card h2,
+html[lang="he"] #currentChord,
+html[lang="he"] .segment strong,
+html[lang="he"] .segment span {
+  font-family: "Rubik", Arial, sans-serif;
+  letter-spacing: normal;
+}
+
+html[lang="he"] .control-panel {
+  direction: rtl;
+}
+
+html[lang="he"] .studio-section-heading h2 {
+  font-size: clamp(2.3rem, 4.2vw, 4.4rem);
+  line-height: 1;
+}
+
+html[lang="he"] .studio-section-heading > p {
+  font-size: 1.45rem;
+  line-height: 1.25;
+}
+
+html[lang="he"] .upload-card-heading h2 {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+html[lang="he"] .studio-dropzone strong {
+  font-size: 1.82rem;
+  line-height: 1;
+}
+
+html[lang="he"] .upload-hint,
+html[lang="he"] .upload-file-status .file-name,
+html[lang="he"] .fixed-analysis-note {
+  font-size: 1.28rem;
+  line-height: 1.15;
+}
+
+html[lang="he"] .fixed-analysis-note strong {
+  font-size: 1.26rem;
+  letter-spacing: -0.03em;
+  text-transform: none;
+}
+
+@media (max-width: 720px) {
+  html[lang="he"] .hero-copy h1 {
+    font-size: 3.25rem;
+  }
+}

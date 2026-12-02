@@ -1,0 +1,13 @@
+/tmp/CHORD-013-*
+/.venv/
+/.vercel/
+/.vercel-static/
+/generated/
+/output/
+/tmp/
+/server*.log
+__pycache__/
+*.py[cod]
+
+/outputs/*
+!/outputs/media/

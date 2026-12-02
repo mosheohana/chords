@@ -1,0 +1,488 @@
+[
+  {
+    "start": 0.0,
+    "end": 2.15,
+    "chord": "D#dim",
+    "confidence": 0.666
+  },
+  {
+    "start": 2.15,
+    "end": 3.75,
+    "chord": "G#7",
+    "confidence": 0.488
+  },
+  {
+    "start": 3.75,
+    "end": 5.35,
+    "chord": "C#m7",
+    "confidence": 0.489
+  },
+  {
+    "start": 5.35,
+    "end": 7.4,
+    "chord": "Amaj7",
+    "confidence": 0.399
+  },
+  {
+    "start": 7.4,
+    "end": 8.72,
+    "chord": "D#dim",
+    "confidence": 0.725
+  },
+  {
+    "start": 8.72,
+    "end": 10.99,
+    "chord": "D#7",
+    "confidence": 0.117
+  },
+  {
+    "start": 10.99,
+    "end": 12.75,
+    "chord": "D#dim",
+    "confidence": 0.534
+  },
+  {
+    "start": 12.75,
+    "end": 14.9,
+    "chord": "G#7",
+    "confidence": 0.133
+  },
+  {
+    "start": 14.9,
+    "end": 15.99,
+    "chord": "Gmaj9",
+    "confidence": 0.132
+  },
+  {
+    "start": 15.99,
+    "end": 17.6,
+    "chord": "F#m7",
+    "confidence": 0.178
+  },
+  {
+    "start": 17.6,
+    "end": 18.44,
+    "chord": "Emaj7",
+    "confidence": 0.64
+  },
+  {
+    "start": 18.44,
+    "end": 21.56,
+    "chord": "C#m7",
+    "confidence": 0.683
+  },
+  {
+    "start": 21.56,
+    "end": 23.44,
+    "chord": "D#dim",
+    "confidence": 0.368
+  },
+  {
+    "start": 23.44,
+    "end": 24.94,
+    "chord": "Emaj7",
+    "confidence": 0.706
+  },
+  {
+    "start": 24.94,
+    "end": 27.83,
+    "chord": "F#m7",
+    "confidence": 0.588
+  },
+  {
+    "start": 27.83,
+    "end": 35.86,
+    "chord": "Emaj7",
+    "confidence": 0.626
+  },
+  {
+    "start": 35.86,
+    "end": 37.52,
+    "chord": "D#9",
+    "confidence": 0.254
+  },
+  {
+    "start": 37.52,
+    "end": 38.3,
+    "chord": "Emaj7",
+    "confidence": 0.173
+  },
+  {
+    "start": 38.3,
+    "end": 40.83,
+    "chord": "C#m7",
+    "confidence": 0.411
+  },
+  {
+    "start": 40.83,
+    "end": 44.22,
+    "chord": "F#m7",
+    "confidence": 0.645
+  },
+  {
+    "start": 44.22,
+    "end": 46.35,
+    "chord": "D#dim",
+    "confidence": 0.656
+  },
+  {
+    "start": 46.35,
+    "end": 47.72,
+    "chord": "G#7",
+    "confidence": 0.503
+  },
+  {
+    "start": 47.72,
+    "end": 48.91,
+    "chord": "Emaj7",
+    "confidence": 0.476
+  },
+  {
+    "start": 48.91,
+    "end": 53.7,
+    "chord": "C#m7",
+    "confidence": 0.698
+  },
+  {
+    "start": 53.7,
+    "end": 55.77,
+    "chord": "Emaj7",
+    "confidence": 0.377
+  },
+  {
+    "start": 55.77,
+    "end": 71.19,
+    "chord": "C#m7",
+    "confidence": 0.541
+  },
+  {
+    "start": 71.19,
+    "end": 73.34,
+    "chord": "F#m7",
+    "confidence": 0.744
+  },
+  {
+    "start": 73.34,
+    "end": 74.65,
+    "chord": "Emaj7",
+    "confidence": 0.484
+  },
+  {
+    "start": 74.65,
+    "end": 75.89,
+    "chord": "D#dim",
+    "confidence": 0.707
+  },
+  {
+    "start": 75.89,
+    "end": 78.04,
+    "chord": "G#7",
+    "confidence": 0.66
+  },
+  {
+    "start": 78.04,
+    "end": 79.77,
+    "chord": "C#m7",
+    "confidence": 0.465
+  },
+  {
+    "start": 79.77,
+    "end": 81.47,
+    "chord": "Amaj7",
+    "confidence": 0.806
+  },
+  {
+    "start": 81.47,
+    "end": 83.17,
+    "chord": "F#m7",
+    "confidence": 0.503
+  },
+  {
+    "start": 83.17,
+    "end": 84.93,
+    "chord": "D#maj9",
+    "confidence": 0.153
+  },
+  {
+    "start": 84.93,
+    "end": 90.13,
+    "chord": "G#7",
+    "confidence": 0.717
+  },
+  {
+    "start": 90.13,
+    "end": 105.48,
+    "chord": "C#m7",
+    "confidence": 0.519
+  },
+  {
+    "start": 105.48,
+    "end": 107.18,
+    "chord": "F#m7",
+    "confidence": 0.728
+  },
+  {
+    "start": 107.18,
+    "end": 108.47,
+    "chord": "Emaj7",
+    "confidence": 0.487
+  },
+  {
+    "start": 108.47,
+    "end": 110.18,
+    "chord": "D#dim",
+    "confidence": 0.528
+  },
+  {
+    "start": 110.18,
+    "end": 114.09,
+    "chord": "C#m7",
+    "confidence": 0.284
+  },
+  {
+    "start": 114.09,
+    "end": 115.77,
+    "chord": "Amaj7",
+    "confidence": 0.743
+  },
+  {
+    "start": 115.77,
+    "end": 117.77,
+    "chord": "F#m7",
+    "confidence": 0.694
+  },
+  {
+    "start": 117.77,
+    "end": 119.15,
+    "chord": "G#7",
+    "confidence": 0.522
+  },
+  {
+    "start": 119.15,
+    "end": 125.94,
+    "chord": "C#m",
+    "confidence": 0.144
+  },
+  {
+    "start": 125.94,
+    "end": 126.87,
+    "chord": "Gdim7",
+    "confidence": 0.116
+  },
+  {
+    "start": 126.87,
+    "end": 128.08,
+    "chord": "Emaj7",
+    "confidence": 0.484
+  },
+  {
+    "start": 128.08,
+    "end": 131.59,
+    "chord": "C#m7",
+    "confidence": 0.537
+  },
+  {
+    "start": 131.59,
+    "end": 135.01,
+    "chord": "Emaj7",
+    "confidence": 0.398
+  },
+  {
+    "start": 135.01,
+    "end": 137.52,
+    "chord": "F#m7",
+    "confidence": 0.522
+  },
+  {
+    "start": 137.52,
+    "end": 138.37,
+    "chord": "C#m7",
+    "confidence": 0.281
+  },
+  {
+    "start": 138.37,
+    "end": 140.07,
+    "chord": "B7",
+    "confidence": 0.507
+  },
+  {
+    "start": 140.07,
+    "end": 145.23,
+    "chord": "Emaj7",
+    "confidence": 0.64
+  },
+  {
+    "start": 145.23,
+    "end": 148.76,
+    "chord": "D#9",
+    "confidence": 0.451
+  },
+  {
+    "start": 148.76,
+    "end": 150.43,
+    "chord": "C#m7",
+    "confidence": 0.408
+  },
+  {
+    "start": 150.43,
+    "end": 153.31,
+    "chord": "F#m7",
+    "confidence": 0.676
+  },
+  {
+    "start": 153.31,
+    "end": 155.68,
+    "chord": "D#dim",
+    "confidence": 0.714
+  },
+  {
+    "start": 155.68,
+    "end": 156.6,
+    "chord": "G#7",
+    "confidence": 0.411
+  },
+  {
+    "start": 156.6,
+    "end": 157.52,
+    "chord": "Emaj7",
+    "confidence": 0.52
+  },
+  {
+    "start": 157.52,
+    "end": 162.44,
+    "chord": "C#m7",
+    "confidence": 0.672
+  },
+  {
+    "start": 162.44,
+    "end": 164.66,
+    "chord": "Emaj7",
+    "confidence": 0.579
+  },
+  {
+    "start": 164.66,
+    "end": 180.07,
+    "chord": "C#m7",
+    "confidence": 0.618
+  },
+  {
+    "start": 180.07,
+    "end": 181.75,
+    "chord": "F#m7",
+    "confidence": 0.729
+  },
+  {
+    "start": 181.75,
+    "end": 183.55,
+    "chord": "Emaj7",
+    "confidence": 0.626
+  },
+  {
+    "start": 183.55,
+    "end": 184.83,
+    "chord": "D#dim",
+    "confidence": 0.758
+  },
+  {
+    "start": 184.83,
+    "end": 186.94,
+    "chord": "G#7",
+    "confidence": 0.658
+  },
+  {
+    "start": 186.94,
+    "end": 188.64,
+    "chord": "C#m7",
+    "confidence": 0.455
+  },
+  {
+    "start": 188.64,
+    "end": 190.3,
+    "chord": "Amaj7",
+    "confidence": 0.752
+  },
+  {
+    "start": 190.3,
+    "end": 191.96,
+    "chord": "F#m7",
+    "confidence": 0.607
+  },
+  {
+    "start": 191.96,
+    "end": 193.78,
+    "chord": "D#dim",
+    "confidence": 0.48
+  },
+  {
+    "start": 193.78,
+    "end": 198.82,
+    "chord": "G#7",
+    "confidence": 0.774
+  },
+  {
+    "start": 198.82,
+    "end": 214.38,
+    "chord": "C#m7",
+    "confidence": 0.605
+  },
+  {
+    "start": 214.38,
+    "end": 216.03,
+    "chord": "F#m7",
+    "confidence": 0.762
+  },
+  {
+    "start": 216.03,
+    "end": 217.68,
+    "chord": "Emaj7",
+    "confidence": 0.517
+  },
+  {
+    "start": 217.68,
+    "end": 219.38,
+    "chord": "D#dim",
+    "confidence": 0.403
+  },
+  {
+    "start": 219.38,
+    "end": 220.96,
+    "chord": "G#7",
+    "confidence": 0.614
+  },
+  {
+    "start": 220.96,
+    "end": 222.91,
+    "chord": "C#m7",
+    "confidence": 0.396
+  },
+  {
+    "start": 222.91,
+    "end": 224.65,
+    "chord": "Amaj7",
+    "confidence": 0.604
+  },
+  {
+    "start": 224.65,
+    "end": 226.26,
+    "chord": "F#m7",
+    "confidence": 0.579
+  },
+  {
+    "start": 226.26,
+    "end": 228.07,
+    "chord": "G#7",
+    "confidence": 0.709
+  },
+  {
+    "start": 228.07,
+    "end": 231.43,
+    "chord": "C#m",
+    "confidence": 0.528
+  },
+  {
+    "start": 231.43,
+    "end": 251.45,
+    "chord": "Amaj7",
+    "confidence": 0.695
+  }
+]
