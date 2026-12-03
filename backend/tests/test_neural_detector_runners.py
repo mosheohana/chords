@@ -9,8 +9,8 @@ from pathlib import Path
 from unittest import mock
 
 
-REPOSITORY_ROOT = Path(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-SCRIPTS_DIR = REPOSITORY_ROOT / "scripts"
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = BACKEND_ROOT / "scripts"
 if os.fspath(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, os.fspath(SCRIPTS_DIR))
 
@@ -79,7 +79,7 @@ class NeuralRunnerTestCase(unittest.TestCase):
     def run_cli(self, runner, *arguments):
         return subprocess.run(
             [sys.executable, os.fspath(runner), *map(os.fspath, arguments)],
-            cwd=os.fspath(REPOSITORY_ROOT),
+            cwd=os.fspath(BACKEND_ROOT),
             capture_output=True,
             text=True,
             encoding="utf-8",

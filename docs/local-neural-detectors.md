@@ -70,7 +70,7 @@ Confirm these upstream files exist:
 From the ChordLab repository root, run:
 
 ```powershell
-& $Python311 .\scripts\run_chordmini.py "C:\audio\song.mp3" --python "C:\models\ChordMini\.venv\Scripts\python.exe" --repo "C:\models\ChordMini" --checkpoint "C:\models\ChordMini\checkpoints\btc_model_best.pth" --config "C:\models\ChordMini\config\ChordMini.yaml" --lab-output ".\outputs\neural\song-chordmini.lab" --json-output ".\outputs\neural\song-chordmini.json"
+& $Python311 .\backend\scripts\run_chordmini.py "C:\audio\song.mp3" --python "C:\models\ChordMini\.venv\Scripts\python.exe" --repo "C:\models\ChordMini" --checkpoint "C:\models\ChordMini\checkpoints\btc_model_best.pth" --config "C:\models\ChordMini\config\ChordMini.yaml" --lab-output ".\outputs\neural\song-chordmini.lab" --json-output ".\outputs\neural\song-chordmini.json"
 ```
 
 The wrapper calls the official `src/evaluation/test.py` BTC path with the
@@ -110,13 +110,13 @@ ChordLab wrapper does not rewrite the model's device selection.
 From the ChordLab repository root, run:
 
 ```powershell
-& $Python311 .\scripts\run_chordformer.py "C:\audio\song.mp3" --python "C:\models\ChordFormer\.venv\Scripts\python.exe" --repo "C:\models\ChordFormer" --lab-output ".\outputs\neural\song-chordformer.lab" --json-output ".\outputs\neural\song-chordformer.json"
+& $Python311 .\backend\scripts\run_chordformer.py "C:\audio\song.mp3" --python "C:\models\ChordFormer\.venv\Scripts\python.exe" --repo "C:\models\ChordFormer" --lab-output ".\outputs\neural\song-chordformer.lab" --json-output ".\outputs\neural\song-chordformer.json"
 ```
 
 ChordFormer accepts an optional official HMM vocabulary:
 
 ```powershell
-& $Python311 .\scripts\run_chordformer.py "C:\audio\song.mp3" --python "C:\models\ChordFormer\.venv\Scripts\python.exe" --repo "C:\models\ChordFormer" --vocabulary full --lab-output ".\outputs\neural\song-chordformer-full.lab" --json-output ".\outputs\neural\song-chordformer-full.json"
+& $Python311 .\backend\scripts\run_chordformer.py "C:\audio\song.mp3" --python "C:\models\ChordFormer\.venv\Scripts\python.exe" --repo "C:\models\ChordFormer" --vocabulary full --lab-output ".\outputs\neural\song-chordformer-full.lab" --json-output ".\outputs\neural\song-chordformer-full.json"
 ```
 
 Allowed values are `full`, `ismir2017`, `submission`, and `extended`. Omitting

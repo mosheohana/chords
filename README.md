@@ -15,24 +15,21 @@ Live site:
 ## Project Structure
 
 ```text
-index.html              Page structure
-style.css               Site styling
-app.js                  Player, chord timeline, lyrics display
-
-he/                     Hebrew pages and language-specific styling
-media/fonts/            Hebrew handwriting font
-outputs/media/          Video and audio assets used by the site
-
-data/
-  chords/               Generated chord JSON files
-  lyrics/               Lyrics and aligned lyrics JSON files
-
-chord_detector_madmom.py
-chord_detector_pro.py
-chord_detector_basic.py
-chord_detector_bp.py
-align_lyrics_auto.py
-server.py
+frontend/               Public English and Hebrew site
+  index.html            English studio
+  he/                   Hebrew pages and language-specific styling
+  style.css             Shared styling
+  app.js                Player, chord timeline, lyrics display
+  media/                Site video, demo audio, and handwriting font
+  data/                 Demo chords and lyrics
+backend/                Python analysis API and detectors
+  requirements.txt      Python dependencies
+  scripts/              Neural-detector runners
+  tests/                API and neural-runner tests
+evals/audio/fixtures/   Audio for local evaluation
+scripts/                Development tools
+server.py               Local launcher
+render.yaml             Render service configuration
 ```
 
 
@@ -53,7 +50,7 @@ It serves both the frontend and the analysis API, so the browser can upload audi
 analyze it on your machine, and show chord changes in real time during playback.
 
 ```powershell
-.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 .venv\Scripts\python.exe server.py
 ```
 
@@ -67,10 +64,11 @@ with `?backend=http://localhost:8001`.
 
 ## Deployment
 
-Vercel builds the static site from `main` using `node scripts/build_vercel.mjs`.
-The upload and analysis API runs separately on Render. The demo audio, its chord
-timeline, and its lyrics are included in the static build. ChordFormer is a
-local option. See [the local detector guide](docs/local-neural-detectors.md).
+Set the Vercel project's Root Directory to `frontend` and its production branch
+to `main`. Vercel serves the site directly from that directory. The upload and
+analysis API runs in `backend` on Render. The demo audio, chords, and lyrics are
+served by Vercel, and analysis requests go directly from the browser to Render.
+ChordFormer is a local option. See [the local detector guide](docs/local-neural-detectors.md).
 
 To restore a prior release, roll back Vercel to the previous production
 deployment and, if the API changed, restore the previous deployment in Render.
@@ -83,7 +81,7 @@ Revert the release commit in Git to keep the next deployment aligned.
 Madmom-only chord detection. This is the cleanest current detector.
 
 ```powershell
-.venv\Scripts\python.exe chord_detector_madmom.py "outputs/media/audio/song2.mp3" --json "data/chords/song2_chords_madmom_only.json" --min-duration 0.5
+.venv\Scripts\python.exe backend/chord_detector_madmom.py "evals/audio/fixtures/song2.mp3" --json "data/chords/song2_chords_madmom_only.json" --min-duration 0.5
 ```
 
 ### `chord_detector_pro.py`
@@ -91,7 +89,7 @@ Madmom-only chord detection. This is the cleanest current detector.
 Hybrid detector. Tries madmom first, then falls back to Basic Pitch.
 
 ```powershell
-.venv\Scripts\python.exe chord_detector_pro.py "outputs/media/audio/song2.mp3" --json "data/chords/song2_chords_pro.json" --engine auto --beats 4 --min-duration 0.5
+.venv\Scripts\python.exe backend/chord_detector_pro.py "evals/audio/fixtures/song2.mp3" --json "data/chords/song2_chords_pro.json" --engine auto --beats 4 --min-duration 0.5
 ```
 
 ### `chord_detector_hmm.py`
@@ -101,7 +99,7 @@ key-aware non-uniform transitions, Viterbi decoding, confidence scores, and
 short-segment smoothing.
 
 ```powershell
-.venv\Scripts\python.exe chord_detector_hmm.py "outputs/media/audio/song2.mp3" --json "data/chords/song2_chords_hmm.json" --compare-naive --min-duration 0.5
+.venv\Scripts\python.exe backend/chord_detector_hmm.py "evals/audio/fixtures/song2.mp3" --json "data/chords/song2_chords_hmm.json" --compare-naive --min-duration 0.5
 ```
 
 ### `chord_detector_basic.py`
@@ -114,10 +112,10 @@ Basic Pitch-based detector.
 
 ## Lyrics Alignment
 
-`align_lyrics_auto.py` creates estimated line timestamps from an audio file and an existing lyrics JSON file.
+`scripts/align_lyrics_auto.py` creates estimated line timestamps from an audio file and an existing lyrics JSON file.
 
 ```powershell
-.venv\Scripts\python.exe align_lyrics_auto.py "outputs/media/audio/song.mp3" "data/lyrics/lyrics.json" --json "data/lyrics/lyrics_aligned_auto.json" --first-line-start 16
+.venv\Scripts\python.exe scripts/align_lyrics_auto.py "frontend/media/audio/song.mp3" "frontend/data/lyrics/lyrics.json" --json "data/lyrics/lyrics_aligned_auto.json" --first-line-start 16
 ```
 
 This is only an estimated alignment. A future version should use proper forced alignment.

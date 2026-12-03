@@ -9,10 +9,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import server
+from backend import server
 
 
-CONTRACTS_DIR = Path(__file__).resolve().parents[1] / "contracts"
+CONTRACTS_DIR = Path(__file__).resolve().parents[2] / "contracts"
 ANALYSIS_CONTRACT_PATH = CONTRACTS_DIR / "chord-analysis.schema.json"
 JOB_RESPONSE_CONTRACT_PATH = CONTRACTS_DIR / "job-response.schema.json"
 
@@ -145,6 +145,15 @@ class ChordServerApiTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def request_bytes(self, method, path, body=None, headers=None):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=2)
+        try:
+            connection.request(method, path, body=body, headers=headers or {})
+            response = connection.getresponse()
+            return response.status, response.getheaders(), response.read()
+        finally:
+            connection.close()
+
     def get_job(self, job_id):
         status, _, payload = self.request("GET", f"/api/job/{job_id}")
         self.assertEqual(status, 200)
@@ -240,6 +249,30 @@ class ChordServerApiTests(unittest.TestCase):
         self.assertRegex(created["jobId"], r"^[0-9a-f]{32}$")
         self.assertTrue(worker_finished.wait(timeout=1))
         self.assertIn(r"\u05e9\u05d9\u05e8", log_stream.getvalue())
+
+    def test_frontend_and_uploaded_audio_use_separate_constrained_roots(self):
+        with tempfile.TemporaryDirectory() as frontend_directory:
+            with tempfile.TemporaryDirectory() as upload_directory:
+                frontend_root = Path(frontend_directory)
+                uploads_root = Path(upload_directory)
+                (frontend_root / "index.html").write_bytes(b"frontend-home")
+                (uploads_root / "sample.mp3").write_bytes(b"uploaded-audio")
+
+                with mock.patch.object(server, "FRONTEND_ROOT", frontend_root):
+                    with mock.patch.object(server, "UPLOADS_DIR", uploads_root):
+                        home_status, _, home = self.request_bytes("GET", "/")
+                        audio_status, _, audio = self.request_bytes(
+                            "GET", "/generated/uploads/sample.mp3"
+                        )
+                        traversal_status, _, _ = self.request_bytes(
+                            "GET", "/generated/uploads/../server.py"
+                        )
+
+        self.assertEqual(home_status, 200)
+        self.assertEqual(home, b"frontend-home")
+        self.assertEqual(audio_status, 200)
+        self.assertEqual(audio, b"uploaded-audio")
+        self.assertEqual(traversal_status, 404)
 
     def test_upload_and_successful_pending_processing_done_lifecycle(self):
         original_run_job = server._run_job

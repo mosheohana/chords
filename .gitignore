@@ -1,7 +1,9 @@
-/tmp/CHORD-013-*
 /.venv/
 /.vercel/
 /.vercel-static/
+/frontend/.vercel/
+/backend/.venv/
+/backend/generated/
 /generated/
 /output/
 /tmp/

@@ -10,18 +10,34 @@ from __future__ import annotations
 
 import argparse
 
-from chord_detector_hmm import (
-    ChordHMM,
-    ChordState,
-    BeatSynchronousFeatureExtractor,
-    NOTES,
-    _build_weighted_template,
-    beats_to_segments,
-    chords_to_dicts,
-    estimate_key,
-    post_process_segments,
-    write_json,
-)
+try:
+    from .chord_detector_hmm import (
+        ChordHMM,
+        ChordState,
+        DecodedBeat,
+        BeatSynchronousFeatureExtractor,
+        NOTES,
+        _build_weighted_template,
+        beats_to_segments,
+        chords_to_dicts,
+        estimate_key,
+        post_process_segments,
+        write_json,
+    )
+except ImportError:  # Supports ``python backend/chord_detector_advanced.py``.
+    from chord_detector_hmm import (
+        ChordHMM,
+        ChordState,
+        DecodedBeat,
+        BeatSynchronousFeatureExtractor,
+        NOTES,
+        _build_weighted_template,
+        beats_to_segments,
+        chords_to_dicts,
+        estimate_key,
+        post_process_segments,
+        write_json,
+    )
 
 
 # The only chord types this module is allowed to return.  Keep this list small:
@@ -112,7 +128,6 @@ def detect_chords_advanced(
     hmm = ChordHMM(states, key_root=key_root, key_mode=key_mode, emission_temperature=6.5)
     path, confidence = hmm.viterbi(features.chroma, features.bass_chroma)
 
-    from chord_detector_hmm import DecodedBeat
     beats = [
         DecodedBeat(
             start=float(features.beat_times[index]),
