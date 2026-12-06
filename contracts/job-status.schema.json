@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chordlab.local/contracts/job-status.schema.json",
+  "title": "ChordLab job status response",
+  "oneOf": [
+    {
+      "$ref": "job-response.schema.json"
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "created_at", "audioUrl", "fileName"],
+      "properties": {
+        "status": {"const": "pending"},
+        "created_at": {"type": "number", "exclusiveMinimum": 0},
+        "audioUrl": {"type": "string", "minLength": 1},
+        "fileName": {"type": "string", "minLength": 1}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "created_at", "audioUrl", "fileName"],
+      "properties": {
+        "status": {"const": "processing"},
+        "created_at": {"type": "number", "exclusiveMinimum": 0},
+        "audioUrl": {"type": "string", "minLength": 1},
+        "fileName": {"type": "string", "minLength": 1}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "created_at", "audioUrl", "fileName"],
+      "properties": {
+        "status": {"const": "cancelled"},
+        "created_at": {"type": "number", "exclusiveMinimum": 0},
+        "audioUrl": {"type": "string", "minLength": 1},
+        "fileName": {"type": "string", "minLength": 1}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "created_at", "audioUrl", "fileName", "error"],
+      "properties": {
+        "status": {"const": "error"},
+        "created_at": {"type": "number", "exclusiveMinimum": 0},
+        "audioUrl": {"type": "string", "minLength": 1},
+        "fileName": {"type": "string", "minLength": 1},
+        "error": {"type": "string", "minLength": 1}
+      }
+    }
+  ]
+}

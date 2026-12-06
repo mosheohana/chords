@@ -13,6 +13,8 @@ Run locally
     python server.py 9000       # custom port
 """
 
+from __future__ import annotations
+
 import collections
 import collections.abc
 
@@ -29,6 +31,8 @@ import cgi
 import json
 import mimetypes
 import os
+import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -40,6 +44,11 @@ import urllib.parse
 import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+try:
+    from .analysis_worker import AnalysisCancelled, AnalysisWorker
+except ImportError:  # Supports ``python backend/server.py``.
+    from analysis_worker import AnalysisCancelled, AnalysisWorker
 
 BACKEND_ROOT = Path(__file__).resolve().parent
 REPOSITORY_ROOT = BACKEND_ROOT.parent
@@ -53,6 +62,24 @@ _chordformer_lock = threading.Lock()
 # In-memory job store: {job_id: {status, chords, error, created_at}}
 _jobs: dict = {}
 _jobs_lock = threading.Lock()
+
+# Cancellation and browser-session ordering are deliberately kept outside the
+# public job dictionaries returned by GET /api/job/<id>.
+_job_cancellations: dict[str, threading.Event] = {}
+_session_latest: dict[str, tuple[int, str, float]] = {}
+_jobs_in_flight: set[str] = set()
+
+_job_queue: queue.Queue = queue.Queue()
+_background_lock = threading.Lock()
+_dispatcher_thread: threading.Thread | None = None
+_cleanup_thread: threading.Thread | None = None
+_cleanup_stop = threading.Event()
+_analysis_worker: AnalysisWorker | None = None
+_analysis_worker_lock = threading.Lock()
+
+_SESSION_ID_RE = re.compile(r"^[0-9a-f]{32}$")
+_REVISION_RE = re.compile(r"^[1-9][0-9]*$")
+_MAX_SAFE_JS_INTEGER = 9_007_199_254_740_991
 
 JOB_TTL = 60 * 30  # clean up jobs older than 30 minutes
 
@@ -104,44 +131,132 @@ def _cors_headers():
 # Background worker
 # ---------------------------------------------------------------------------
 
-def _run_job(job_id: str, file_path: str, detector: str, beats_per_chord: int, min_duration: float):
-    file_size_mb = Path(file_path).stat().st_size / (1024 * 1024)
-    started_at = time.time()
-    _log(
-        f"job {job_id} started detector={detector} "
-        f"beats_per_chord={beats_per_chord} min_duration={min_duration} "
-        f"file={Path(file_path).name} size_mb={file_size_mb:.2f}"
-    )
+def _get_analysis_worker() -> AnalysisWorker:
+    """Return the single reusable detector worker, creating it on first use."""
+    global _analysis_worker
+    with _analysis_worker_lock:
+        if _analysis_worker is None:
+            _analysis_worker = AnalysisWorker()
+        return _analysis_worker
+
+
+def _job_is_cancelled(job_id: str, cancelled: threading.Event) -> bool:
+    if cancelled.is_set():
+        return True
     with _jobs_lock:
-        _jobs[job_id]["status"] = "processing"
+        job = _jobs.get(job_id)
+        return job is None or job.get("status") == "cancelled"
+
+
+def _remove_cancelled_upload(job_id: str, file_path: str) -> None:
+    """Delete only the exact upload belonging to a cancelled job."""
+    with _jobs_lock:
+        job = _jobs.get(job_id)
+        should_remove = (
+            job is not None
+            and job.get("status") == "cancelled"
+            and job.get("fileName") == Path(file_path).name
+        )
+    if not should_remove:
+        return
+    try:
+        Path(file_path).unlink(missing_ok=True)
+    except OSError as exc:
+        _log(f"cancelled upload cleanup failed job={job_id} error={exc!r}")
+
+
+def _run_job(job_id: str, file_path: str, detector: str, beats_per_chord: int, min_duration: float):
+    started_at = time.time()
+    with _jobs_lock:
+        job = _jobs.get(job_id)
+        cancelled = _job_cancellations.setdefault(job_id, threading.Event())
+        if job is None or job.get("status") == "cancelled" or cancelled.is_set():
+            if job is not None:
+                job["status"] = "cancelled"
+            skip_job = True
+        else:
+            job["status"] = "processing"
+            _jobs_in_flight.add(job_id)
+            skip_job = False
+
+    if skip_job:
+        _remove_cancelled_upload(job_id, file_path)
+        return
 
     try:
-        chords, tempo = _run_detector(file_path, detector, beats_per_chord, min_duration)
+        file_size_mb = Path(file_path).stat().st_size / (1024 * 1024)
+        _log(
+            f"job {job_id} started detector={detector} "
+            f"beats_per_chord={beats_per_chord} min_duration={min_duration} "
+            f"file={Path(file_path).name} size_mb={file_size_mb:.2f}"
+        )
+        chords, tempo = _get_analysis_worker().run(
+            file_path,
+            detector,
+            beats_per_chord,
+            min_duration,
+            cancelled,
+        )
+        if _job_is_cancelled(job_id, cancelled):
+            raise AnalysisCancelled("Analysis was replaced by a newer upload.")
         import numpy as np
         tempo_val = float(np.asarray(tempo).mean()) if tempo is not None else None
         with _jobs_lock:
-            _jobs[job_id].update({
-                "status": "done",
-                "chords": chords,
-                "tempo": tempo_val,
-                "detector": detector,
-            })
+            job = _jobs.get(job_id)
+            if job is None or job.get("status") == "cancelled" or cancelled.is_set():
+                was_cancelled = True
+            else:
+                job.update({
+                    "status": "done",
+                    "chords": chords,
+                    "tempo": tempo_val,
+                    "detector": detector,
+                })
+                was_cancelled = False
+        if was_cancelled:
+            _remove_cancelled_upload(job_id, file_path)
+            return
         elapsed = time.time() - started_at
         _log(
             f"job {job_id} finished status=done detector={detector} "
             f"segments={len(chords)} tempo={tempo_val} elapsed_s={elapsed:.2f}"
         )
+    except AnalysisCancelled:
+        elapsed = time.time() - started_at
+        with _jobs_lock:
+            job = _jobs.get(job_id)
+            if job is not None:
+                job["status"] = "cancelled"
+        _log(f"job {job_id} finished status=cancelled detector={detector} elapsed_s={elapsed:.2f}")
+        _remove_cancelled_upload(job_id, file_path)
     except Exception as exc:
         elapsed = time.time() - started_at
-        _log(
-            f"job {job_id} failed detector={detector} "
-            f"error={exc!r} elapsed_s={elapsed:.2f}\n{traceback.format_exc()}"
-        )
         with _jobs_lock:
-            _jobs[job_id].update({
-                "status": "error",
-                "error": str(exc),
-            })
+            job = _jobs.get(job_id)
+            was_cancelled = (
+                job is None
+                or job.get("status") == "cancelled"
+                or cancelled.is_set()
+            )
+            if job is not None and not was_cancelled:
+                job.update({
+                    "status": "error",
+                    "error": str(exc),
+                })
+        if was_cancelled:
+            _log(
+                f"job {job_id} stopped after cancellation detector={detector} "
+                f"elapsed_s={elapsed:.2f}"
+            )
+            _remove_cancelled_upload(job_id, file_path)
+        else:
+            _log(
+                f"job {job_id} failed detector={detector} "
+                f"error={exc!r} elapsed_s={elapsed:.2f}\n{traceback.format_exc()}"
+            )
+    finally:
+        with _jobs_lock:
+            _jobs_in_flight.discard(job_id)
 
 
 def _run_chordformer(file_path):
@@ -279,17 +394,106 @@ def _run_detector(file_path, detector, beats_per_chord, min_duration):
     return result
 
 
-def _cleanup_old_jobs():
+def _dispatch_jobs():
+    """Run queued jobs serially so Render never overlaps detector processes."""
     while True:
-        time.sleep(300)  # every 5 minutes
-        cutoff = time.time() - JOB_TTL
-        with _jobs_lock:
-            stale = [jid for jid, j in _jobs.items() if j.get("created_at", 0) < cutoff]
-            for jid in stale:
-                del _jobs[jid]
+        item = _job_queue.get()
+        try:
+            if item is None:
+                return
+            job_id, file_path, detector, beats_per_chord, min_duration = item
+            try:
+                _run_job(job_id, file_path, detector, beats_per_chord, min_duration)
+            except Exception as exc:
+                # A bad upload or an orchestration bug must not kill the shared
+                # dispatcher and strand every later request in pending.
+                with _jobs_lock:
+                    job = _jobs.get(job_id)
+                    cancelled = _job_cancellations.get(job_id)
+                    if (
+                        job is not None
+                        and job.get("status") != "cancelled"
+                        and not (cancelled and cancelled.is_set())
+                    ):
+                        job.update({"status": "error", "error": str(exc)})
+                _log(
+                    f"job {job_id} orchestration failure error={exc!r}\n"
+                    f"{traceback.format_exc()}"
+                )
+        finally:
+            _job_queue.task_done()
 
 
-threading.Thread(target=_cleanup_old_jobs, daemon=True).start()
+def _cleanup_old_jobs_once(now: float | None = None):
+    cutoff = (time.time() if now is None else now) - JOB_TTL
+    terminal = {"done", "error", "cancelled"}
+    with _jobs_lock:
+        stale = [
+            job_id
+            for job_id, job in _jobs.items()
+            if (
+                job.get("status") in terminal
+                and job_id not in _jobs_in_flight
+                and job.get("created_at", 0) < cutoff
+            )
+        ]
+        for job_id in stale:
+            del _jobs[job_id]
+            _job_cancellations.pop(job_id, None)
+
+        stale_ids = set(stale)
+        stale_sessions = [
+            session_id
+            for session_id, (_revision, job_id, updated_at) in _session_latest.items()
+            if job_id in stale_ids or (job_id not in _jobs and updated_at < cutoff)
+        ]
+        for session_id in stale_sessions:
+            _session_latest.pop(session_id, None)
+
+
+def _cleanup_old_jobs():
+    while not _cleanup_stop.wait(300):
+        _cleanup_old_jobs_once()
+
+
+def _ensure_background_threads():
+    """Start server-only daemon threads without affecting worker-child imports."""
+    global _dispatcher_thread, _cleanup_thread
+    with _background_lock:
+        if _dispatcher_thread is None or not _dispatcher_thread.is_alive():
+            _dispatcher_thread = threading.Thread(
+                target=_dispatch_jobs,
+                name="chordlab-job-dispatcher",
+                daemon=True,
+            )
+            _dispatcher_thread.start()
+        if _cleanup_thread is None or not _cleanup_thread.is_alive():
+            _cleanup_stop.clear()
+            _cleanup_thread = threading.Thread(
+                target=_cleanup_old_jobs,
+                name="chordlab-job-cleanup",
+                daemon=True,
+            )
+            _cleanup_thread.start()
+
+
+def _shutdown_background_threads():
+    """Stop active analysis before closing the reusable worker."""
+    global _analysis_worker
+    _cleanup_stop.set()
+    with _jobs_lock:
+        for job_id, job in _jobs.items():
+            if job.get("status") in {"pending", "processing"}:
+                job["status"] = "cancelled"
+                _job_cancellations.setdefault(job_id, threading.Event()).set()
+    if _dispatcher_thread is not None and _dispatcher_thread.is_alive():
+        _job_queue.put(None)
+        _dispatcher_thread.join(timeout=10)
+    with _analysis_worker_lock:
+        worker = _analysis_worker
+        _analysis_worker = None
+    if worker is not None:
+        worker.close()
 
 
 # ---------------------------------------------------------------------------
@@ -398,6 +602,11 @@ class ChordRequestHandler(SimpleHTTPRequestHandler):
         ):
             self.send_json({"error": "ChordFormer is available from the local studio only."}, status=403)
             return
+        try:
+            analysis_session_id, analysis_revision = self.parse_analysis_ordering(form)
+        except ValueError as exc:
+            self.send_json({"error": str(exc)}, status=400)
+            return
         beats_per_chord = self.parse_int(form, "beatsPerChord", default=4, minimum=1)
         min_duration    = self.parse_float(form, "minDuration", default=0.5, minimum=0.1)
 
@@ -409,19 +618,79 @@ class ChordRequestHandler(SimpleHTTPRequestHandler):
             f"saved_name={upload_path.name} size_mb={file_size_mb:.2f} detector={detector}"
         )
 
+        now = time.time()
+        job_status = "pending"
+        duplicate_job_id = None
+        cancelled_pending_upload = None
         with _jobs_lock:
-            _jobs[job_id] = {
-                "status": "pending",
-                "created_at": time.time(),
-                "audioUrl": f"/generated/uploads/{upload_path.name}",
-                "fileName": upload_path.name,
-            }
+            if analysis_session_id is not None:
+                latest = _session_latest.get(analysis_session_id)
+                if latest is not None:
+                    latest_revision, latest_job_id, _updated_at = latest
+                    if analysis_revision == latest_revision and latest_job_id in _jobs:
+                        # A network retry for the same browser selection is
+                        # idempotent and must not cancel or duplicate its job.
+                        duplicate_job_id = latest_job_id
+                        _session_latest[analysis_session_id] = (
+                            latest_revision,
+                            latest_job_id,
+                            now,
+                        )
+                    elif analysis_revision < latest_revision:
+                        job_status = "cancelled"
+                    else:
+                        previous = _jobs.get(latest_job_id)
+                        if previous is not None and previous.get("status") in {
+                            "pending",
+                            "processing",
+                        }:
+                            if previous.get("status") == "pending":
+                                cancelled_pending_upload = (
+                                    latest_job_id,
+                                    str(UPLOADS_DIR / previous["fileName"]),
+                                )
+                            previous["status"] = "cancelled"
+                            _job_cancellations.setdefault(
+                                latest_job_id, threading.Event()
+                            ).set()
 
-        threading.Thread(
-            target=_run_job,
-            args=(job_id, str(upload_path), detector, beats_per_chord, min_duration),
-            daemon=True,
-        ).start()
+                if duplicate_job_id is None and job_status == "pending":
+                    _session_latest[analysis_session_id] = (
+                        analysis_revision,
+                        job_id,
+                        now,
+                    )
+
+            if duplicate_job_id is None:
+                _jobs[job_id] = {
+                    "status": job_status,
+                    "created_at": now,
+                    "audioUrl": f"/generated/uploads/{upload_path.name}",
+                    "fileName": upload_path.name,
+                }
+                cancelled = threading.Event()
+                if job_status == "cancelled":
+                    cancelled.set()
+                _job_cancellations[job_id] = cancelled
+
+        if cancelled_pending_upload is not None:
+            _remove_cancelled_upload(*cancelled_pending_upload)
+
+        if duplicate_job_id is not None:
+            try:
+                upload_path.unlink(missing_ok=True)
+            except OSError as exc:
+                _log(f"duplicate upload cleanup failed job={duplicate_job_id} error={exc!r}")
+            self.send_json({"jobId": duplicate_job_id})
+            return
+
+        if job_status == "cancelled":
+            _remove_cancelled_upload(job_id, str(upload_path))
+        else:
+            _ensure_background_threads()
+            _job_queue.put(
+                (job_id, str(upload_path), detector, beats_per_chord, min_duration)
+            )
 
         self.send_json({"jobId": job_id})
 
@@ -432,6 +701,8 @@ class ChordRequestHandler(SimpleHTTPRequestHandler):
     def handle_job_status(self, job_id: str):
         with _jobs_lock:
             job = _jobs.get(job_id)
+            if job is not None:
+                job = dict(job)
 
         if job is None:
             _log(f"job status requested but missing job={job_id}")
@@ -465,6 +736,24 @@ class ChordRequestHandler(SimpleHTTPRequestHandler):
         except (TypeError, ValueError):
             return default
 
+    def parse_analysis_ordering(self, form):
+        session_id = form.getfirst("analysisSessionId")
+        revision_text = form.getfirst("analysisRequestRevision")
+        if session_id is None and revision_text is None:
+            return None, None
+        if session_id is None or revision_text is None:
+            raise ValueError(
+                "analysisSessionId and analysisRequestRevision must be provided together."
+            )
+        if not _SESSION_ID_RE.fullmatch(session_id):
+            raise ValueError("analysisSessionId must be 32 lowercase hexadecimal characters.")
+        if not _REVISION_RE.fullmatch(revision_text):
+            raise ValueError("analysisRequestRevision must be a positive base-10 integer.")
+        revision = int(revision_text)
+        if revision > _MAX_SAFE_JS_INTEGER:
+            raise ValueError("analysisRequestRevision exceeds the safe JavaScript integer range.")
+        return session_id, revision
+
     def send_json(self, payload, status=200):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -493,7 +782,12 @@ def main():
     host = "127.0.0.1" if os.environ.get("CHORDLAB_CHORDFORMER_REPO") else "0.0.0.0"
     server = ThreadingHTTPServer((host, port), ChordRequestHandler)
     _log(f"ChordLab API listening on port {port}")
-    server.serve_forever()
+    _ensure_background_threads()
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+        _shutdown_background_threads()
 
 
 if __name__ == "__main__":

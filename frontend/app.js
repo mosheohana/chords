@@ -8,6 +8,9 @@ const REMOTE_BACKEND_URL = "https://chords-lnp2.onrender.com";
 const BACKEND_URL = resolveBackendUrl();
 const DEMO_DATA_URL = window.location.protocol === "file:" ? BACKEND_URL : "";
 const ANALYSIS_MAX_WAIT_MS = 10 * 60 * 1000;
+const ANALYSIS_POLL_INTERVAL_MS = 2000;
+const ANALYSIS_SESSION_STORAGE_KEY = "chordlab-analysis-session-id";
+const ANALYSIS_REVISION_STORAGE_KEY = "chordlab-analysis-request-revision";
 const DEFAULT_DETECTOR = "advanced";
 const DEFAULT_BEATS_PER_CHORD = "4";
 const PAGE_LANGUAGE = document.documentElement.lang.toLowerCase().startsWith("he") ? "he" : "en";
@@ -29,6 +32,7 @@ const UI_TEXT = {
     analysisTimeout: "Analysis took too long. Please try again.",
     missingJobId: "The server did not return a job ID",
     analysisError: "Analysis error",
+    analysisCancelled: "This analysis was replaced by a newer upload.",
     missingAnalysisChords: "The server returned a result without chords",
     noLocalFiles: "No local files loaded.",
     retainedResult: "The previous result remains visible.",
@@ -81,6 +85,7 @@ const UI_TEXT = {
     analysisTimeout: "הניתוח נמשך זמן רב מדי. אפשר לנסות שוב.",
     missingJobId: "השרת לא החזיר מזהה משימה",
     analysisError: "שגיאה בניתוח",
+    analysisCancelled: "הניתוח הזה הוחלף בהעלאה חדשה יותר.",
     missingAnalysisChords: "השרת החזיר תוצאה בלי אקורדים",
     noLocalFiles: "לא נטענו קבצים מקומיים.",
     retainedResult: "התוצאה הקודמת נשארה מוצגת.",
@@ -170,6 +175,9 @@ let ambientFrame = null;
 let ambientPointer = { x: window.innerWidth / 2, y: window.innerHeight * 0.24 };
 let analysisProgressTimer = null;
 let analysisInProgress = false;
+let activeAnalysisRun = null;
+let analysisSessionId = "";
+let lastAnalysisRequestRevision = readStoredAnalysisRevision();
 let localAudioName = "";
 let localResultDetails = null;
 
@@ -200,6 +208,166 @@ function normalizeBackendUrl(url) {
 
 function isLoopbackUrl(url) {
   return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(url);
+}
+
+function generateAnalysisSessionId() {
+  if (!window.crypto?.getRandomValues) return "";
+  const bytes = new Uint8Array(16);
+  window.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function getAnalysisSessionId() {
+  const isValid = (value) => /^[0-9a-f]{32}$/.test(value || "");
+
+  try {
+    const stored = window.localStorage?.getItem(ANALYSIS_SESSION_STORAGE_KEY);
+    if (isValid(stored)) {
+      analysisSessionId = stored;
+      return stored;
+    }
+  } catch (_) {
+    // Storage can be unavailable in privacy modes; keep a page-stable fallback.
+  }
+
+  if (!isValid(analysisSessionId)) {
+    analysisSessionId = generateAnalysisSessionId();
+  }
+
+  if (!isValid(analysisSessionId)) return "";
+
+  try {
+    window.localStorage?.setItem(ANALYSIS_SESSION_STORAGE_KEY, analysisSessionId);
+    const confirmed = window.localStorage?.getItem(ANALYSIS_SESSION_STORAGE_KEY);
+    if (isValid(confirmed)) {
+      analysisSessionId = confirmed;
+    }
+  } catch (_) {
+    // The valid in-memory ID still lets analysis proceed when storage is blocked.
+  }
+
+  return analysisSessionId;
+}
+
+function readStoredAnalysisRevision() {
+  try {
+    const stored = Number.parseInt(
+      window.sessionStorage?.getItem(ANALYSIS_REVISION_STORAGE_KEY) || "0",
+      10,
+    );
+    return Number.isSafeInteger(stored) && stored > 0 ? stored : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+function nextAnalysisRequestRevision() {
+  const epochMicroseconds = typeof window.performance?.timeOrigin === "number"
+    ? Math.floor((window.performance.timeOrigin + window.performance.now()) * 1000)
+    : Date.now() * 1000;
+  lastAnalysisRequestRevision = Math.max(epochMicroseconds, lastAnalysisRequestRevision + 1);
+
+  try {
+    window.sessionStorage?.setItem(
+      ANALYSIS_REVISION_STORAGE_KEY,
+      String(lastAnalysisRequestRevision),
+    );
+  } catch (_) {
+    // Monotonicity remains page-local when session storage is unavailable.
+  }
+
+  return lastAnalysisRequestRevision;
+}
+
+function startAnalysisRun() {
+  activeAnalysisRun?.controller.abort();
+  const run = {
+    controller: new AbortController(),
+    requestRevision: nextAnalysisRequestRevision(),
+  };
+  activeAnalysisRun = run;
+  return run;
+}
+
+function isCurrentAnalysisRun(run) {
+  return activeAnalysisRun === run && !run.controller.signal.aborted;
+}
+
+function createAbortError() {
+  if (typeof DOMException === "function") {
+    return new DOMException("The analysis request was aborted", "AbortError");
+  }
+  const error = new Error("The analysis request was aborted");
+  error.name = "AbortError";
+  return error;
+}
+
+function isAbortError(error) {
+  return error?.name === "AbortError";
+}
+
+function waitForNextPoll(signal) {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(createAbortError());
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      signal.removeEventListener("abort", handleAbort);
+      resolve();
+    }, ANALYSIS_POLL_INTERVAL_MS);
+    const handleAbort = () => {
+      window.clearTimeout(timeoutId);
+      reject(createAbortError());
+    };
+    signal.addEventListener("abort", handleAbort, { once: true });
+  });
+}
+
+class AnalysisCancelledError extends Error {
+  constructor() {
+    super(ui.analysisCancelled);
+    this.name = "AnalysisCancelledError";
+  }
+}
+
+async function pollAnalysisJob(jobId, run) {
+  const pollingStartedAt = Date.now();
+
+  while (true) {
+    await waitForNextPoll(run.controller.signal);
+    if (!isCurrentAnalysisRun(run)) {
+      throw createAbortError();
+    }
+
+    const pollRes = await fetch(`${BACKEND_URL}/api/job/${jobId}`, {
+      signal: run.controller.signal,
+    });
+    const job = await pollRes.json();
+    if (!isCurrentAnalysisRun(run)) {
+      throw createAbortError();
+    }
+
+    if (job.status === "cancelled") {
+      throw new AnalysisCancelledError();
+    }
+    if (!pollRes.ok) {
+      throw new Error(job.error || `HTTP ${pollRes.status}`);
+    }
+    if (job.status === "done") {
+      return job;
+    }
+    if (job.status === "error") {
+      throw new Error(job.error || ui.analysisError);
+    }
+    if (job.status !== "pending" && job.status !== "processing") {
+      throw new Error(ui.unexpectedStatus);
+    }
+    if (Date.now() - pollingStartedAt > ANALYSIS_MAX_WAIT_MS) {
+      throw new Error(ui.analysisTimeout);
+    }
+  }
 }
 
 if ("scrollRestoration" in history) {
@@ -647,10 +815,11 @@ function loadSelectedAudioPreview(file, options = {}) {
 }
 
 async function analyzeSelectedAudio(file) {
-  if (!file || analysisInProgress) {
+  if (!file) {
     return;
   }
 
+  const run = startAnalysisRun();
   const detector = chordFormerOption?.disabled === false && detectorPicker.value === "chordformer"
     ? "chordformer"
     : DEFAULT_DETECTOR;
@@ -659,13 +828,18 @@ async function analyzeSelectedAudio(file) {
   formData.append("audio", file);
   formData.append("beatsPerChord", DEFAULT_BEATS_PER_CHORD);
   formData.append("detector", detector);
+  const sessionId = getAnalysisSessionId();
+  if (sessionId) {
+    formData.append("analysisSessionId", sessionId);
+    formData.append("analysisRequestRevision", String(run.requestRevision));
+  }
 
   if (audioFileName) {
     audioFileName.textContent = ui.uploadingFile(file.name);
   }
   currentRange.textContent = "";
   analysisInProgress = true;
-  for (const control of [audioFile, detectorPicker, reanalyzeBtn]) {
+  for (const control of [detectorPicker, reanalyzeBtn]) {
     if (control) control.disabled = true;
   }
   setAnalysisUi(true);
@@ -675,8 +849,11 @@ async function analyzeSelectedAudio(file) {
     const uploadRes = await fetch(`${BACKEND_URL}/api/analyze-audio`, {
       method: "POST",
       body: formData,
+      signal: run.controller.signal,
     });
     const uploadData = await uploadRes.json();
+    if (!isCurrentAnalysisRun(run)) throw createAbortError();
+    if (uploadData.status === "cancelled") throw new AnalysisCancelledError();
     if (!uploadRes.ok) throw new Error(uploadData.error || `HTTP ${uploadRes.status}`);
 
     if (Array.isArray(uploadData.chords)) {
@@ -696,55 +873,34 @@ async function analyzeSelectedAudio(file) {
     startAnalysisProgressLoop();
 
     // 2. Poll until done
-    const result = await new Promise((resolve, reject) => {
-      const pollingStartedAt = Date.now();
-      const interval = setInterval(async () => {
-        try {
-          const pollRes = await fetch(`${BACKEND_URL}/api/job/${jobId}`);
-          const job = await pollRes.json();
-
-          if (!pollRes.ok) {
-            clearInterval(interval);
-            reject(new Error(job.error || `HTTP ${pollRes.status}`));
-            return;
-          }
-
-          if (job.status === "done") {
-            clearInterval(interval);
-            resolve(job);
-          } else if (job.status === "error") {
-            clearInterval(interval);
-            reject(new Error(job.error || ui.analysisError));
-          } else if (job.status !== "pending" && job.status !== "processing") {
-            clearInterval(interval);
-            reject(new Error(ui.unexpectedStatus));
-          } else if (Date.now() - pollingStartedAt > ANALYSIS_MAX_WAIT_MS) {
-            clearInterval(interval);
-            reject(new Error(ui.analysisTimeout));
-          }
-        } catch (err) {
-          clearInterval(interval);
-          reject(err);
-        }
-      }, 2000);
-    });
+    const result = await pollAnalysisJob(jobId, run);
 
     // 3. Load results
+    if (!isCurrentAnalysisRun(run)) throw createAbortError();
     setAnalysisProgress(100, ui.finishingAnalysis);
     applyAnalysisResult(result, file, detectorLabel);
 
   } catch (error) {
+    if (!isCurrentAnalysisRun(run) || isAbortError(error)) {
+      return;
+    }
+
     loadSelectedAudioPreview(file);
     if (audioFileName) {
       audioFileName.textContent = `${file.name}`;
     }
-    currentRange.textContent = ui.serverFailure(error.message);
+    currentRange.textContent = error instanceof AnalysisCancelledError
+      ? ui.analysisCancelled
+      : ui.serverFailure(error.message);
   } finally {
-    analysisInProgress = false;
-    for (const control of [audioFile, detectorPicker, reanalyzeBtn]) {
-      if (control) control.disabled = false;
+    if (activeAnalysisRun === run) {
+      activeAnalysisRun = null;
+      analysisInProgress = false;
+      for (const control of [detectorPicker, reanalyzeBtn]) {
+        if (control) control.disabled = false;
+      }
+      setAnalysisUi(false);
     }
-    setAnalysisUi(false);
   }
 }
 
@@ -1004,6 +1160,7 @@ audioFile?.addEventListener("change", (event) => {
     lastUploadedFile = file;
     if (reanalyzeBtn) reanalyzeBtn.hidden = false;
   }
+  event.target.value = "";
   analyzeSelectedAudio(file);
 });
 
